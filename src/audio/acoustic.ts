@@ -98,14 +98,11 @@ class AcousticEngine {
         window.AudioContext ||
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
-    }
-    if (this.ctx.state === 'suspended') {
       try {
-        const p = this.ctx.resume();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
+        this.ctx = new AudioCtx();
       } catch {
-        // ignore autoplay restrictions
+        // Optional sound must not interrupt pointer handlers or timer transitions.
+        return null;
       }
     }
     return this.ctx;
@@ -118,6 +115,9 @@ class AcousticEngine {
   public unlock(): void {
     const ctx = this.ensure();
     if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      try { void ctx.resume().catch(() => {}); } catch { return; }
+    }
     if (!this.warmed) {
       try {
         const buf = ctx.createBuffer(1, 1, ctx.sampleRate);

@@ -84,6 +84,8 @@ interface WindowGesture {
   sy: number;
   startScreenX: number;
   startScreenY: number;
+  latestScreenX: number;
+  latestScreenY: number;
   lastX: number;
   lastY: number;
   edge: ResizeEdge | null;
@@ -438,7 +440,7 @@ function wakeLoop(): void {
 const hoverEngine = new CapsuleHoverEngine(el.win, el.viewport, {
   getSurface: () => state?.runtime.surface ?? 'standard',
   getPhase: () => state?.runtime.state ?? 'IDLE',
-  isHomeView: () => currentRoute().view === 'home',
+  isHomeView: () => currentRoute().view === 'home' && !!state?.runtime.capsuleVisible && !uiFlags.pauseWarningOpen,
   wakeLoop
 });
 
@@ -587,6 +589,10 @@ function applySnapshot(next: BootstrapState, allowSurfaceReveal = true): void {
   render();
 }
 
+function setClockText(node: HTMLElement | null, value: string): void {
+  if (node && node.textContent !== value) node.textContent = value;
+}
+
 function updateLiveClock(): void {
   if (!state || morph.active) return;
   const { runtime, settings } = state;
@@ -610,38 +616,38 @@ function updateLiveClock(): void {
       runtime.confirmedSec,
       getCurrentTaskName(state)
     );
-    el.win.dataset.pauseStage = String(pauseEsc.stage);
+    if (el.win.dataset.pauseStage !== String(pauseEsc.stage)) el.win.dataset.pauseStage = String(pauseEsc.stage);
     // ONLY during PAUSED: top progress filament grows forward left-to-right!
-    el.filament.style.width = `${(pauseEsc.progress01 * 100).toFixed(2)}%`;
+    el.filament.style.transform = `scaleX(${pauseEsc.progress01.toFixed(4)})`;
   } else {
     delete el.win.dataset.pauseStage;
     lastRenderedPauseStage = 0;
     lastRenderedMarqueeText = '';
     // Focus / Overlearning / Break: keeps original right-to-left countdown shrinking!
-    el.filament.style.width = `${(1 - pct) * 100}%`;
+    el.filament.style.transform = `scaleX(${1 - pct})`;
   }
 
   const clockEl = el.viewport.querySelector<HTMLElement>('[data-live-clock]');
   if (clockEl) {
     if (!isBusy && clockEl.querySelector('.hc-min')) {
       const mEl = clockEl.querySelector<HTMLElement>('.hc-min');
-      if (mEl) mEl.textContent = pad2(settings.focusMin);
+      setClockText(mEl, pad2(settings.focusMin));
     } else if (clockEl.classList.contains('hero-clock')) {
       const str = runtime.state === 'BREAK_DONE' ? '00:00' : fmtClock(rem);
       const [mm = '00', ss = '00'] = str.split(':');
       const mEl = clockEl.querySelector<HTMLElement>('.hc-min');
       const sEl = clockEl.querySelector<HTMLElement>('.hc-sec');
       if (mEl && sEl) {
-        mEl.textContent = mm;
-        sEl.textContent = ss;
+        setClockText(mEl, mm);
+        setClockText(sEl, ss);
       } else {
-        clockEl.textContent = str;
+        setClockText(clockEl, str);
       }
     } else if (isPaused && clockEl.classList.contains('cap-time')) {
       // Capsule paused mode shows task-level cumulative paused time counting upward!
-      clockEl.textContent = fmtClock(runtime.taskPausedSec);
+      setClockText(clockEl, fmtClock(runtime.taskPausedSec));
     } else {
-      clockEl.textContent = runtime.state === 'BREAK_DONE' ? '00:00' : fmtClock(rem);
+      setClockText(clockEl, runtime.state === 'BREAK_DONE' ? '00:00' : fmtClock(rem));
     }
   }
 
@@ -658,12 +664,12 @@ function updateLiveClock(): void {
 
   const pn = el.viewport.querySelector<HTMLElement>('[data-live-pause]');
   if (pn && isPaused) {
-    pn.textContent = `· ${fmtClock(runtime.taskPausedSec)}`;
+    setClockText(pn, `· ${fmtClock(runtime.taskPausedSec)}`);
   }
 
   if (isPaused && pauseEsc) {
     const pwcClock = el.viewport.querySelector<HTMLElement>('[data-live-pause-card-clock]');
-    if (pwcClock) pwcClock.textContent = fmtClock(runtime.taskPausedSec);
+    setClockText(pwcClock, fmtClock(runtime.taskPausedSec));
     const pwcTitle = el.viewport.querySelector<HTMLElement>('[data-pwc-title]');
     if (pwcTitle && pwcTitle.textContent !== pauseEsc.cardTitle) {
       pwcTitle.textContent = pauseEsc.cardTitle;
@@ -2047,7 +2053,8 @@ document.addEventListener('click', (e) => {
 
 /* ---------- Global Audio Unlock on First User Gesture ---------- */
 const unlockAudioOnce = () => {
-  Acoustic.unlock();
+  const cfg = audioCfg();
+  if (cfg.enabled && cfg.volume > 0) Acoustic.unlock();
 };
 window.addEventListener('pointerdown', unlockAudioOnce, { capture: true, passive: true, once: true });
 window.addEventListener('keydown', unlockAudioOnce, { capture: true, passive: true, once: true });
@@ -2055,7 +2062,9 @@ window.addEventListener('wheel', unlockAudioOnce, { capture: true, passive: true
 
 /* ---------- Capsule 4-Corner Single-Canvas Resizing & Native Physical Window Dragging ---------- */
 function clearResizeCursor(): void {
+  const hadEdge = !!el.win.dataset.resizeEdge;
   delete el.win.dataset.resizeEdge;
+  if (hadEdge) wakeLoop();
   el.win.style.cursor = '';
 }
 
@@ -2121,6 +2130,9 @@ function applyLocalResizeRect(g: WindowGesture, screenX: number, screenY: number
     w: Math.round(Math.max(rc.minW, right - left)),
     h: Math.round(Math.max(rc.minH, bottom - top))
   };
+  const prev = g.finalRect;
+  if (prev && prev.x === nextRect.x && prev.y === nextRect.y &&
+      prev.w === nextRect.w && prev.h === nextRect.h) return;
   g.finalRect = nextRect;
 
   Object.assign(el.win.style, {
@@ -2163,6 +2175,8 @@ el.win.addEventListener('pointerdown', (e) => {
     sy: e.clientY,
     startScreenX: e.screenX,
     startScreenY: e.screenY,
+    latestScreenX: e.screenX,
+    latestScreenY: e.screenY,
     lastX: e.clientX,
     lastY: e.clientY,
     edge,
@@ -2207,6 +2221,8 @@ el.win.addEventListener('pointermove', (e) => {
   }
   if (e.pointerId !== g.pid) return;
   if (!(e.buttons & 1)) return endPointerInteraction(e);
+  g.latestScreenX = e.screenX;
+  g.latestScreenY = e.screenY;
   if (!g.moved) {
     const dx = Math.abs(e.screenX - g.startScreenX);
     const dy = Math.abs(e.screenY - g.startScreenY);
@@ -2226,8 +2242,6 @@ el.win.addEventListener('pointermove', (e) => {
     }
     const origin: [number, number] = [g.sx, g.sy];
     if (g.edge) {
-      const curScreenX = e.screenX;
-      const curScreenY = e.screenY;
       g.pending = (async () => {
         const canvas = await ipc.beginCapsuleResize(g.edge!, origin);
         if (!canvas) return;
@@ -2251,7 +2265,7 @@ el.win.addEventListener('pointermove', (e) => {
             await ipc.revealMorphFrame(canvas.frameId, true);
           }
           if (gesture === g) {
-            applyLocalResizeRect(g, curScreenX, curScreenY);
+            applyLocalResizeRect(g, g.latestScreenX, g.latestScreenY);
           }
         }
       })()
@@ -2336,14 +2350,30 @@ function endPointerInteraction(e?: PointerEvent): void {
       if (g.edge) {
         const frameId = g.resizeCanvas?.frameId ?? 0;
         const targetSize = g.finalRect;
-        const next = await ipc.endCapsuleResize(targetSize);
-        if (isTauriRuntime() && targetSize) {
-          await waitForViewport(targetSize, 160);
+        let next: BootstrapState | undefined;
+        let failed = false;
+        try {
+          next = await ipc.endCapsuleResize(targetSize);
+          if (isTauriRuntime() && targetSize) await waitForViewport(targetSize, 160);
+        } catch (error) {
+          failed = true;
+          gestureError(error);
+          next = await ipc.getBootstrapState().catch(() => undefined);
         }
-        clearInlineResizeBox();
-        if (!morph.active && state?.runtime.surface === 'capsule') applySnapshot(next, false);
-        if (isTauriRuntime() && frameId > 0) {
-          void ipc.revealMorphFrame(frameId, false).catch(gestureError);
+        try {
+          clearInlineResizeBox();
+          if (!morph.active && state?.runtime.surface === 'capsule') {
+            if (failed && g.resizeCanvas && !isTauriRuntime()) {
+              el.win.style.left = g.resizeCanvas.origin.x + 'px';
+              el.win.style.top = g.resizeCanvas.origin.y + 'px';
+            }
+            if (next) applySnapshot(next, false);
+            else render();
+          }
+        } finally {
+          if (isTauriRuntime() && frameId > 0) {
+            void ipc.revealMorphFrame(frameId, false).catch(gestureError);
+          }
         }
       } else {
         await ipc.endWindowDrag();
@@ -2463,6 +2493,14 @@ async function bootstrap(): Promise<void> {
     state.runtime.pausedSec = tp.pausedSec;
     state.runtime.taskPausedSec = tp.taskPausedSec;
     state.runtime.targetSec = tp.targetSec;
+    // Hidden pauses still drive the warning schedule, without painting the capsule.
+    if (!state.runtime.capsuleVisible && !uiFlags.pauseWarningOpen) {
+      if (canOpenPauseWarningCard()) {
+        const esc = computePauseEscalation(tp.taskPausedSec, tp.targetSec, tp.confirmedSec, getCurrentTaskName(state));
+        if (pauseScheduler.shouldTrigger(esc.stage, tp.taskPausedSec)) void openPauseWarningCard(esc);
+      }
+      return;
+    }
     updateLiveClock();
   });
 

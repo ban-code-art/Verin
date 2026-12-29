@@ -2320,7 +2320,8 @@ pub fn begin_capsule_resize(
             .core
             .lock()
             .map_err(|_| AppError::Internal("lock".into()))?;
-        if core.drag.is_some()
+        if core.resize.is_some()
+            || core.drag.is_some()
             || core.engine.runtime.surface != WindowSurface::Capsule
             || core.morph_canvas.is_some()
         {
@@ -2568,6 +2569,36 @@ pub fn end_capsule_resize(
                 win32::get_window_rect_physical(hwnd).unwrap_or(rs.origin)
             };
 
+            let lw = (desired.w / dpi)
+                .round()
+                .clamp(CAPSULE_MIN_WIDTH as f64, CAPSULE_MAX_WIDTH as f64)
+                as i32;
+            let lh = (desired.h / dpi)
+                .round()
+                .clamp(CAPSULE_MIN_HEIGHT as f64, CAPSULE_MAX_HEIGHT as f64)
+                as i32;
+            let now_ms = chrono::Utc::now().timestamp_millis();
+            let pos = SavedWindowPos {
+                x: desired.x.round() as i32,
+                y: desired.y.round() as i32,
+                monitor_id: rs.monitor_id.clone(),
+                work_sig: rs.bounds.signature(),
+                dpi_scale: dpi,
+                is_custom: true,
+            };
+            // A resize commits size and position together. The native window is
+            // still the temporary canvas until both settings are durable.
+            let shared = &mut *core;
+            if let Err(err) = shared.engine.transaction(&shared.conn, |engine, conn| {
+                engine.settings.capsule_width = lw;
+                engine.settings.capsule_height = lh;
+                engine.settings.capsule_custom_size = true;
+                repo::save_settings(conn, &engine.settings, now_ms)?;
+                repo::save_window_position(conn, "capsule", &pos, now_ms)
+            }) {
+                win32::set_window_bounds_physical(hwnd, rs.origin, shared.engine.settings.pinned);
+                return Err(err);
+            }
             let pinned = core.engine.settings.pinned;
             let radius = capsule_border_radius_logical(desired.h / dpi);
             if win32::get_window_rect_physical(hwnd) != Some(desired) {
@@ -2582,29 +2613,6 @@ pub fn end_capsule_resize(
                 win32::set_window_bounds_physical(hwnd, desired, pinned);
             }
 
-            let lw = (desired.w / dpi)
-                .round()
-                .clamp(CAPSULE_MIN_WIDTH as f64, CAPSULE_MAX_WIDTH as f64)
-                as i32;
-            let lh = (desired.h / dpi)
-                .round()
-                .clamp(CAPSULE_MIN_HEIGHT as f64, CAPSULE_MAX_HEIGHT as f64)
-                as i32;
-            let now_ms = chrono::Utc::now().timestamp_millis();
-            core.engine.settings.capsule_width = lw;
-            core.engine.settings.capsule_height = lh;
-            core.engine.settings.capsule_custom_size = true;
-            let _ = repo::save_settings(&core.conn, &core.engine.settings, now_ms);
-
-            let pos = SavedWindowPos {
-                x: desired.x.round() as i32,
-                y: desired.y.round() as i32,
-                monitor_id: rs.monitor_id.clone(),
-                work_sig: rs.bounds.signature(),
-                dpi_scale: dpi,
-                is_custom: true,
-            };
-            let _ = repo::save_window_position(&core.conn, "capsule", &pos, now_ms);
             core.anchored_capsule_rect = Some(desired);
             core.anchored_capsule_monitor = Some(rs.monitor_id);
             core.anchored_capsule_dpi = Some(dpi);

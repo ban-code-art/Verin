@@ -1,5 +1,5 @@
 import type { CapsuleArchetype, PomodoroPhase, WindowSurface } from '../types/domain';
-import { clamp01, easeOutCubic, mapRange, prefersReducedMotion } from '../utils/format';
+import { clamp01, easeOutCubic, mapRange } from '../utils/format';
 
 interface CachedCapsuleDom {
   bar: HTMLElement;
@@ -68,6 +68,7 @@ export class CapsuleHoverEngine {
   private postDragUntil = 0;
 
   // Seamless one-way circular loop marquee state
+  private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private mqOffset = 0;
   private mqCycleW = 0;
   private mqCanLoop = false;
@@ -82,6 +83,7 @@ export class CapsuleHoverEngine {
     private readonly ctx: HoverContext
   ) {
     this.bindWindowEvents();
+    this.reducedMotion.addEventListener('change', () => this.ctx.wakeLoop());
   }
 
   private getArchetype(): CapsuleArchetype {
@@ -297,7 +299,7 @@ export class CapsuleHoverEngine {
 
   public setTarget(nextTarget: number, instant = false): void {
     this.target = nextTarget;
-    if (instant || prefersReducedMotion()) {
+    if (instant || this.reducedMotion.matches) {
       this.p = nextTarget;
       this.v = 0;
       if (nextTarget === 0) {
@@ -528,8 +530,13 @@ export class CapsuleHoverEngine {
     }
   }
 
-  public isAnimating(): boolean {
-    if (this.ctx.getSurface() !== 'capsule' || !this.ctx.isHomeView()) return false;
+  private marqueeHeld(): boolean {
+    return this.dragLocked || !!this.winEl.dataset.resizeEdge ||
+      (this.getArchetype() === 'compact' && this.p > 0.08) ||
+      this.ctx.getPhase() === 'PAUSED';
+  }
+
+  private controlsMoving(): boolean {
     const pMoving = Math.abs(this.target - this.p) > 0.0008 || Math.abs(this.v) > 0.004;
     const hlMoving =
       Math.abs(this.hlTargetOp - this.hlOp) > 0.004 ||
@@ -538,14 +545,27 @@ export class CapsuleHoverEngine {
           Math.abs(this.hlTargetY - this.hlY) > 0.15 ||
           Math.abs(this.hlVX) > 0.4 ||
           Math.abs(this.hlVY) > 0.4));
-    const loopActive = this.mqCanLoop && !prefersReducedMotion();
-    return pMoving || hlMoving || loopActive;
+    return pMoving || hlMoving;
+  }
+
+  public isAnimating(): boolean {
+    if (this.ctx.getSurface() !== 'capsule' || !this.ctx.isHomeView()) return false;
+    return this.controlsMoving() || (this.mqCanLoop && !this.reducedMotion.matches &&
+      (this.mqVel > 0.05 || !this.marqueeHeld()));
   }
 
   public step(dtMs: number): void {
     if (this.ctx.getSurface() !== 'capsule' || !this.ctx.isHomeView()) return;
 
     const dtSec = Math.min(0.032, dtMs / 1000);
+    const leftFaded = this.mqOffset > 2;
+    const controlsMoving = this.controlsMoving();
+    if (controlsMoving) this.stepControls(dtSec);
+    this.stepMarquee(dtSec);
+    if (controlsMoving || leftFaded !== (this.mqOffset > 2)) this.applyVisuals(this.p);
+  }
+
+  private stepControls(dtSec: number): void {
     const entering = this.target > this.p;
     const k = entering ? 335 : 435;
     const c = entering ? 28.5 : 35.5;
@@ -579,15 +599,12 @@ export class CapsuleHoverEngine {
       this.hlOp += this.hlVOp * h;
     }
     this.hlOp = clamp01(this.hlOp);
+  }
 
+  private stepMarquee(dtSec: number): void {
     // Seamless one-way circular marquee loop (smooth hover/resize deceleration, zero rewind!)
-    if (this.mqCanLoop && this.mqCycleW > 0 && !prefersReducedMotion() && this.dom?.loopTrack) {
-      const arch = this.getArchetype();
-      const shouldPause =
-        this.dragLocked ||
-        Boolean(this.winEl.dataset.resizeEdge) ||
-        (arch === 'compact' && this.p > 0.08) ||
-        this.ctx.getPhase() === 'PAUSED';
+    if (this.mqCanLoop && this.mqCycleW > 0 && !this.reducedMotion.matches && this.dom?.loopTrack) {
+      const shouldPause = this.marqueeHeld();
       let targetVel = 0;
       if (!shouldPause) {
         if (this.mqPauseTimer > 0) {
@@ -606,8 +623,6 @@ export class CapsuleHoverEngine {
         this.dom.loopTrack.style.transform = `translate3d(${-this.mqOffset.toFixed(2)}px, 0, 0)`;
       }
     }
-
-    this.applyVisuals(this.p);
   }
 
   public applyVisuals(rawP: number): void {

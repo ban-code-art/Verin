@@ -249,7 +249,7 @@ export function createMockBackend() {
 
   function snapshot(): BootstrapState {
     return {
-      version: '1.0.3',
+      version: '1.0.4',
       settings: { ...settings },
       tasks: tasks.map((t) => ({ ...t, subs: t.subs.map((s) => ({ ...s })) })),
       laterItems: laterItems.map((l) => ({ ...l })),

@@ -25,6 +25,23 @@ mod tests {
     }
 
     #[test]
+    fn saving_one_setting_does_not_touch_other_keys() {
+        let paths = temp_paths("setting_writes");
+        let (conn, _) = db::open_and_initialize(&paths).unwrap();
+        let mut settings = AppSettings::default();
+        repo::save_settings(&conn, &settings, 100).unwrap();
+        let before = conn.total_changes();
+        repo::save_settings(&conn, &settings, 200).unwrap();
+        assert_eq!(conn.total_changes(), before);
+        settings.capsule_show_time = !settings.capsule_show_time;
+        repo::save_settings(&conn, &settings, 300).unwrap();
+        assert_eq!(conn.total_changes(), before + 1);
+        assert_eq!(repo::load_settings(&conn).unwrap().capsule_show_time, settings.capsule_show_time);
+        drop(conn);
+        let _ = fs::remove_dir_all(paths.data_dir);
+    }
+
+    #[test]
     fn unchanged_task_save_preserves_timestamp_and_substep_identity() {
         let paths = temp_paths("no_op_save");
         let (conn, _) = db::open_and_initialize(&paths).unwrap();

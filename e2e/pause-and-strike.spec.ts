@@ -82,7 +82,7 @@ test('capsule pause accumulates task pause, flips filament forward, escalates st
   // Advance focus by 14 minutes -> 11 minutes remaining, filament shrinks right-to-left (~44% left)
   await advanceClock(page, 14 * 60_000);
   await expect(page.locator('.cap-time')).toHaveText(/^1[01]:/);
-  const focusFilamentWidth = await page.locator('#topFilamentFill').evaluate((el) => parseFloat(el.style.width));
+  const focusFilamentWidth = await page.locator('#topFilamentFill').evaluate((el) => new DOMMatrix(el.style.transform).a * 100);
   expect(focusFilamentWidth).toBeGreaterThan(40);
   expect(focusFilamentWidth).toBeLessThan(50);
 
@@ -92,7 +92,7 @@ test('capsule pause accumulates task pause, flips filament forward, escalates st
   await expect(win).toHaveAttribute('data-phase', 'PAUSED');
   await expect(win).toHaveAttribute('data-pause-stage', '1');
   await expect(page.locator('.cap-time')).toHaveText(/^00:0/);
-  const pauseStartFilament = await page.locator('#topFilamentFill').evaluate((el) => parseFloat(el.style.width));
+  const pauseStartFilament = await page.locator('#topFilamentFill').evaluate((el) => new DOMMatrix(el.style.transform).a * 100);
   expect(pauseStartFilament).toBeLessThan(10);
 
   // Pause for 2 minutes, resume, then pause again -> MUST continue from 02:00 instead of resetting!
@@ -110,7 +110,7 @@ test('capsule pause accumulates task pause, flips filament forward, escalates st
   await advanceClock(page, 120_000);
   await expect(win).toHaveAttribute('data-pause-stage', '2');
   await expect(page.locator('.cap-task-wrap.is-marquee')).toBeVisible();
-  const stage2Filament = await page.locator('#topFilamentFill').evaluate((el) => parseFloat(el.style.width));
+  const stage2Filament = await page.locator('#topFilamentFill').evaluate((el) => new DOMMatrix(el.style.transform).a * 100);
   expect(stage2Filament).toBeGreaterThan(25);
 
   // Advance another 3 minutes (total 7m > half of 11m remaining -> Stage 3 Warning Card!)

@@ -63,7 +63,8 @@ pub fn save_settings(conn: &Connection, settings: &AppSettings, now_ms: i64) -> 
         let mut stmt = conn.prepare(
             "INSERT INTO app_settings (key, value_json, updated_at)
              VALUES (?1, ?2, ?3)
-             ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at",
+             ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at
+             WHERE app_settings.value_json IS NOT excluded.value_json",
         )?;
         for (k, v) in obj {
             let raw = serde_json::to_string(v).map_err(|e| AppError::Internal(e.to_string()))?;
