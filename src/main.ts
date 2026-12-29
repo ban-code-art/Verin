@@ -618,13 +618,13 @@ function updateLiveClock(): void {
     );
     if (el.win.dataset.pauseStage !== String(pauseEsc.stage)) el.win.dataset.pauseStage = String(pauseEsc.stage);
     // ONLY during PAUSED: top progress filament grows forward left-to-right!
-    el.filament.style.transform = `scaleX(${pauseEsc.progress01.toFixed(4)})`;
+    el.filament.style.width = `${(pauseEsc.progress01 * 100).toFixed(2)}%`;
   } else {
     delete el.win.dataset.pauseStage;
     lastRenderedPauseStage = 0;
     lastRenderedMarqueeText = '';
     // Focus / Overlearning / Break: keeps original right-to-left countdown shrinking!
-    el.filament.style.transform = `scaleX(${1 - pct})`;
+    el.filament.style.width = `${(1 - pct) * 100}%`;
   }
 
   const clockEl = el.viewport.querySelector<HTMLElement>('[data-live-clock]');

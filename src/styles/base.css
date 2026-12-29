@@ -211,7 +211,7 @@ body.is-browser-preview[data-theme="night"] {
 .float-window[data-phase="FOCUSING"] .top-filament-fill { background: var(--focus-orange); }
 .float-window[data-phase="PAUSED"] .top-filament-fill {
   background: var(--pause-accent, var(--amber));
-  transition: transform 260ms linear, background 260ms ease;
+  transition: width 260ms linear, background 260ms ease;
 }
 .float-window[data-phase="PAUSED"][data-pause-stage="4"] .top-filament-fill {
   animation: pauseFilamentBreath 2.6s ease-in-out infinite;
