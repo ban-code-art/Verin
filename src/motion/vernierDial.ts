@@ -1,3 +1,4 @@
+import { Acoustic } from '../audio/acoustic';
 import {
   FOCUS_MAX_LIMIT,
   FOCUS_MIN_LIMIT,
@@ -135,6 +136,7 @@ export class VernierDialController {
 
   private onPointerDown(e: PointerEvent): void {
     if (e.button !== 0 || !this.cb.isIdle() || !this.dom) return;
+    Acoustic.unlock();
     e.preventDefault();
     e.stopPropagation();
 
@@ -247,6 +249,7 @@ export class VernierDialController {
 
   private onWheel(e: WheelEvent): void {
     if (!this.cb.isIdle() || this.isDragging) return;
+    Acoustic.unlock();
     e.preventDefault();
     const step = e.deltaY < 0 || e.deltaX > 0 ? 1 : -1;
     const base = this.isSnapping ? this.targetMin : this.activeMin;

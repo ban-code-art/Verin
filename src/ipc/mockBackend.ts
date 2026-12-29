@@ -7,6 +7,7 @@ import type {
   MorphCanvas,
   QuickCompleteOutcome,
   ResetRoundOutcome,
+  ResizeCanvas,
   ResizeEdge,
   ResizeStep,
   SessionFilter,
@@ -248,7 +249,7 @@ export function createMockBackend() {
 
   function snapshot(): BootstrapState {
     return {
-      version: '1.0.1',
+      version: '1.0.2',
       settings: { ...settings },
       tasks: tasks.map((t) => ({ ...t, subs: t.subs.map((s) => ({ ...s })) })),
       laterItems: laterItems.map((l) => ({ ...l })),
@@ -786,11 +787,24 @@ export function createMockBackend() {
         recordSession(isLong ? 'long_break' : 'short_break', 'skipped', runtime.confirmedSec, 0);
       }
       if (isLong) runtime.cycleIndex = 0;
-      runtime.state = 'IDLE';
-      runtime.surface = runtime.preBreakSurface === 'standard' ? 'standard' : 'capsule';
-      runtime.capsuleVisible = runtime.preBreakSurface !== 'hidden';
+      runtime.state = 'FOCUSING';
+      runtime.phaseToken += 1;
       runtime.confirmedSec = 0;
+      runtime.segmentConfirmedSec = 0;
+      runtime.pausedSec = 0;
+      runtime.pauseCount = 0;
       runtime.targetSec = settings.focusMin * 60;
+      runtime.startedAtMs = Date.now();
+      runtime.segmentStartedAtMs = runtime.startedAtMs;
+      runtime.surface =
+        runtime.preBreakSurface === 'standard'
+          ? settings.autoCapsule
+            ? 'capsule'
+            : 'standard'
+          : 'capsule';
+      runtime.capsuleVisible = runtime.preBreakSurface !== 'hidden';
+      syncTaskPause();
+      lastEpoch = Date.now();
       return snapshot();
     },
 
@@ -1209,7 +1223,21 @@ export function createMockBackend() {
     beginWindowDrag: async () => {},
     stepWindowDrag: async () => ({ x: 0, y: 0 }),
     endWindowDrag: async () => {},
-    beginCapsuleResize: async (_edge: ResizeEdge) => {},
+    beginCapsuleResize: async (_edge: ResizeEdge): Promise<ResizeCanvas | null> => {
+      const el = document.getElementById('floatWindow');
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return {
+        frameId: 1,
+        canvas: { x: 0, y: 0, w: innerWidth, h: innerHeight },
+        origin: { x: r.left, y: r.top, w: r.width, h: r.height },
+        dpiScale: 1,
+        minW: CAPSULE_MIN_WIDTH,
+        maxW: CAPSULE_MAX_WIDTH,
+        minH: CAPSULE_MIN_HEIGHT,
+        maxH: CAPSULE_MAX_HEIGHT
+      };
+    },
     stepCapsuleResize: async (): Promise<ResizeStep> => {
       const sz = getEffectiveCapsuleSize(settings);
       return {
@@ -1217,7 +1245,18 @@ export function createMockBackend() {
         height: Math.max(CAPSULE_MIN_HEIGHT, Math.min(CAPSULE_MAX_HEIGHT, sz.height))
       };
     },
-    endCapsuleResize: async () => snapshot(),
+    endCapsuleResize: async (finalRect?: VisualRect | null) => {
+      if (finalRect) {
+        settings.capsuleWidth = Math.round(
+          Math.max(CAPSULE_MIN_WIDTH, Math.min(CAPSULE_MAX_WIDTH, finalRect.w))
+        );
+        settings.capsuleHeight = Math.round(
+          Math.max(CAPSULE_MIN_HEIGHT, Math.min(CAPSULE_MAX_HEIGHT, finalRect.h))
+        );
+        settings.capsuleCustomSize = true;
+      }
+      return snapshot();
+    },
     expandSlipBounds: async (open: boolean) => {
       if (!open) return false;
       const r = document.getElementById('floatWindow')!.getBoundingClientRect();

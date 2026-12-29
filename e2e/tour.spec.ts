@@ -229,7 +229,7 @@ test('entering and exiting tour while a real focus timer is running leaves real 
   // Start a REAL focus session and expand back to standard home to reach settings
   await page.locator('[data-act="start-focus"]').click();
   await expect(page.locator('#floatWindow[data-surface="capsule"]:not(.is-morphing)')).toBeVisible();
-  await page.locator('.cap-bar').hover();
+  await page.locator('.cap-plus').hover();
   await page.locator('[data-act="to-standard"]').click();
   await expect(page.locator('#floatWindow[data-surface="standard"]:not(.is-morphing)')).toBeVisible();
   await expect(page.locator('#floatWindow')).toHaveAttribute('data-phase', 'FOCUSING');

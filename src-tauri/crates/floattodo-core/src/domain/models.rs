@@ -17,7 +17,11 @@ pub const CAPSULE_DEFAULT_HEIGHT: i32 = 52;
 pub const CAPSULE_MAX_HEIGHT: i32 = 120;
 
 pub fn capsule_border_radius_logical(height: f64) -> f64 {
-    (height * 0.327).clamp(13.0, 28.0)
+    if height >= 72.0 {
+        (height * 0.2).clamp(15.0, 20.0)
+    } else {
+        (height * 0.327).clamp(13.0, 20.0)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

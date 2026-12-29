@@ -6,6 +6,7 @@ import type {
   FocusSession,
   LaterItem,
   MorphCanvas,
+  ResizeCanvas,
   ResizeEdge,
   ResizeStep,
   RuntimeSnapshot,
@@ -782,7 +783,7 @@ export class TourSandboxBackend {
       beginWindowDrag: async () => {},
       stepWindowDrag: async () => ({ x: 0, y: 0 }),
       endWindowDrag: async () => {},
-      beginCapsuleResize: async (_edge: ResizeEdge) => {},
+      beginCapsuleResize: async (_edge: ResizeEdge): Promise<ResizeCanvas | null> => null,
       stepCapsuleResize: async (): Promise<ResizeStep> => ({
         width: CAPSULE_DEFAULT_WIDTH,
         height: CAPSULE_DEFAULT_HEIGHT

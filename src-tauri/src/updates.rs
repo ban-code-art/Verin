@@ -55,7 +55,14 @@ pub async fn install_update(app: AppHandle, version: String) -> Result<(), Strin
     let state = app.state::<AppState>();
     let mut guard = state.core.lock().map_err(|_| "busy")?;
     let core = &mut *guard;
-    if core.engine.runtime.state != PomodoroPhase::Idle {
+    if core.engine.runtime.state != PomodoroPhase::Idle
+        || core.drag.is_some()
+        || core.resize.is_some()
+    {
+        return Err("busy".into());
+    }
+    #[cfg(windows)]
+    if core.tour_stage.is_some() || core.morph_canvas.is_some() {
         return Err("busy".into());
     }
     core.engine

@@ -11,21 +11,25 @@ import { updates, type UpdateStatus } from './ipc/updates';
 import { InteractiveTourController } from './tour/controller';
 import {
   applyCapsuleMetrics,
+  applyResizeAxisMagnet,
   cursorForResizeEdge,
   detectResizeEdge,
   getEffectiveCapsuleSize
 } from './motion/capsuleLayout';
 import { CapsuleHoverEngine } from './motion/hoverEngine';
 import { VernierDialController } from './motion/vernierDial';
-import { SurfaceMorphController } from './motion/morph';
+import { SurfaceMorphController, waitForViewport } from './motion/morph';
 import { CapsuleTooltipController } from './motion/tooltip';
 import { computePauseEscalation, PauseAlertScheduler, type PauseStage } from './pause/escalation';
 import type {
   AppSettings,
   BootstrapState,
+  CapsuleArchetype,
+  ResizeCanvas,
   ResizeEdge,
   SoundProfile,
   TimerTickPayload,
+  VisualRect,
   WindowSurface
 } from './types/domain';
 import {
@@ -78,12 +82,17 @@ interface WindowGesture {
   pid: number;
   sx: number;
   sy: number;
+  startScreenX: number;
+  startScreenY: number;
   lastX: number;
   lastY: number;
   edge: ResizeEdge | null;
   moved: boolean;
   pending: Promise<void> | null;
   dirty: boolean;
+  resizeCanvas: ResizeCanvas | null;
+  finalRect: VisualRect | null;
+  lastArch: CapsuleArchetype | null;
 }
 
 const el = {
@@ -1961,7 +1970,7 @@ async function handleAction(act: string, id: number, btn: HTMLElement | null): P
         } catch (error) {
           updateStatus = { phase: 'failed' };
           void ipc.logFrontendError('update', String(error));
-          if (String(error) === 'busy') showToast('计时中，请结束后重试');
+          if (String(error) === 'busy') showToast('请在计时、引导或窗口操作结束后重试');
           if (String(error) === 'changed') showToast('版本已变化，请重新检查');
         }
         if (currentRoute().view === 'settings') render(true);
@@ -2036,7 +2045,15 @@ document.addEventListener('click', (e) => {
   void handleAction(act, id, btn);
 });
 
-/* ---------- Capsule 8-Edge Resizing & Native Physical Window Dragging ---------- */
+/* ---------- Global Audio Unlock on First User Gesture ---------- */
+const unlockAudioOnce = () => {
+  Acoustic.unlock();
+};
+window.addEventListener('pointerdown', unlockAudioOnce, { capture: true, passive: true, once: true });
+window.addEventListener('keydown', unlockAudioOnce, { capture: true, passive: true, once: true });
+window.addEventListener('wheel', unlockAudioOnce, { capture: true, passive: true, once: true });
+
+/* ---------- Capsule 4-Corner Single-Canvas Resizing & Native Physical Window Dragging ---------- */
 function clearResizeCursor(): void {
   delete el.win.dataset.resizeEdge;
   el.win.style.cursor = '';
@@ -2061,6 +2078,68 @@ function getCapsuleResizeEdgeAt(e: PointerEvent): ResizeEdge | null {
   return detectResizeEdge(e.clientX, e.clientY, el.win.getBoundingClientRect(), isControl);
 }
 
+function applyLocalResizeRect(g: WindowGesture, screenX: number, screenY: number): void {
+  const rc = g.resizeCanvas;
+  if (!rc || !g.edge || !state || morph.active) return;
+  const rawDx = screenX - g.startScreenX;
+  const rawDy = screenY - g.startScreenY;
+  const { dx, dy } = applyResizeAxisMagnet(rawDx, rawDy);
+
+  const origL = rc.origin.x;
+  const origT = rc.origin.y;
+  const origR = rc.origin.x + rc.origin.w;
+  const origB = rc.origin.y + rc.origin.h;
+
+  let left = origL;
+  let right = origR;
+  let top = origT;
+  let bottom = origB;
+
+  if (g.edge === 'nw' || g.edge === 'sw' || g.edge === 'w') {
+    const maxL = origR - rc.minW;
+    const minL = Math.max(0, origR - rc.maxW);
+    left = Math.max(minL, Math.min(maxL, origL + dx));
+  } else if (g.edge === 'ne' || g.edge === 'se' || g.edge === 'e') {
+    const minR = origL + rc.minW;
+    const maxR = Math.min(rc.canvas.w, origL + rc.maxW);
+    right = Math.max(minR, Math.min(maxR, origR + dx));
+  }
+
+  if (g.edge === 'nw' || g.edge === 'ne' || g.edge === 'n') {
+    const maxT = origB - rc.minH;
+    const minT = Math.max(0, origB - rc.maxH);
+    top = Math.max(minT, Math.min(maxT, origT + dy));
+  } else if (g.edge === 'sw' || g.edge === 'se' || g.edge === 's') {
+    const minB = origT + rc.minH;
+    const maxB = Math.min(rc.canvas.h, origT + rc.maxH);
+    bottom = Math.max(minB, Math.min(maxB, origB + dy));
+  }
+
+  const nextRect: VisualRect = {
+    x: Math.round(left),
+    y: Math.round(top),
+    w: Math.round(Math.max(rc.minW, right - left)),
+    h: Math.round(Math.max(rc.minH, bottom - top))
+  };
+  g.finalRect = nextRect;
+
+  Object.assign(el.win.style, {
+    position: isTauriRuntime() ? 'absolute' : 'fixed',
+    left: `${nextRect.x}px`,
+    top: `${nextRect.y}px`,
+    width: `${nextRect.w}px`,
+    height: `${nextRect.h}px`
+  });
+
+  const showTime = state.settings.capsuleShowTime || state.runtime.state === 'PAUSED';
+  const metrics = applyCapsuleMetrics(el.win, nextRect.w, nextRect.h, showTime, true);
+  if (g.lastArch && g.lastArch !== metrics.archetype) {
+    Acoustic.playDetentTick(audioCfg(), false, false);
+  }
+  g.lastArch = metrics.archetype;
+  hoverEngine.refreshLayout();
+}
+
 el.win.addEventListener('pointerenter', () => {
   if (uiFlags.pauseWarningOpen) pauseWarningHover = true;
 });
@@ -2082,12 +2161,17 @@ el.win.addEventListener('pointerdown', (e) => {
     pid: e.pointerId,
     sx: e.clientX,
     sy: e.clientY,
+    startScreenX: e.screenX,
+    startScreenY: e.screenY,
     lastX: e.clientX,
     lastY: e.clientY,
     edge,
     moved: false,
     pending: null,
-    dirty: false
+    dirty: false,
+    resizeCanvas: null,
+    finalRect: null,
+    lastArch: (el.win.dataset.capArch as CapsuleArchetype) ?? null
   };
   if (edge) e.preventDefault();
 });
@@ -2096,15 +2180,12 @@ function gestureError(error: unknown): void {
   void ipc.logFrontendError('window-gesture', String(error));
 }
 
-// Coalesce motion while an IPC is in flight. Never run a step before begin or after end.
+// Coalesce motion while an IPC is in flight for window drag.
+// Capsule resize runs 100% locally inside a single static transparent canvas (0 SetWindowPos during drag!).
 function pumpGesture(g: WindowGesture): void {
-  if (g.pending || gesture !== g) return;
+  if (g.edge || g.pending || gesture !== g) return;
   g.dirty = false;
-  const step = g.edge ? ipc.stepCapsuleResize().then(({ width, height }) => {
-    if (gesture !== g || !state || morph.active) return;
-    applyCapsuleMetrics(el.win, width, height, state.settings.capsuleShowTime);
-    hoverEngine.refreshLayout();
-  }) : ipc.stepWindowDrag().then(() => {});
+  const step = ipc.stepWindowDrag().then(() => {});
   g.pending = step.catch(error => {
     gestureError(error);
     if (gesture === g) endPointerInteraction();
@@ -2127,10 +2208,9 @@ el.win.addEventListener('pointermove', (e) => {
   if (e.pointerId !== g.pid) return;
   if (!(e.buttons & 1)) return endPointerInteraction(e);
   if (!g.moved) {
-    const dx = Math.abs(e.clientX - g.sx), dy = Math.abs(e.clientY - g.sy);
-    const distance = g.edge === 'n' || g.edge === 's' ? dy :
-      g.edge === 'e' || g.edge === 'w' ? dx : Math.hypot(dx, dy);
-    if (distance < 4) return;
+    const dx = Math.abs(e.screenX - g.startScreenX);
+    const dy = Math.abs(e.screenY - g.startScreenY);
+    if (Math.hypot(dx, dy) < 4) return;
     g.moved = true;
     tooltip.hide();
     hoverEngine.onDragStart();
@@ -2145,14 +2225,55 @@ el.win.addEventListener('pointermove', (e) => {
       return;
     }
     const origin: [number, number] = [g.sx, g.sy];
-    const begin = g.edge ? ipc.beginCapsuleResize(g.edge, origin) : ipc.beginWindowDrag(origin);
-    g.pending = begin.catch(error => {
-      gestureError(error);
-      if (gesture === g) endPointerInteraction();
-    }).finally(() => {
-      g.pending = null;
-      pumpGesture(g);
-    });
+    if (g.edge) {
+      const curScreenX = e.screenX;
+      const curScreenY = e.screenY;
+      g.pending = (async () => {
+        const canvas = await ipc.beginCapsuleResize(g.edge!, origin);
+        if (!canvas) return;
+        g.resizeCanvas = canvas;
+        g.finalRect = { ...canvas.origin };
+        if (gesture === g) {
+          Object.assign(el.win.style, {
+            position: isTauriRuntime() ? 'absolute' : 'fixed',
+            left: `${canvas.origin.x}px`,
+            top: `${canvas.origin.y}px`,
+            width: `${canvas.origin.w}px`,
+            height: `${canvas.origin.h}px`
+          });
+          if (
+            isTauriRuntime() &&
+            (canvas.canvas.w !== canvas.origin.w || canvas.canvas.h !== canvas.origin.h)
+          ) {
+            await waitForViewport(canvas.canvas, 160);
+          }
+          if (isTauriRuntime()) {
+            await ipc.revealMorphFrame(canvas.frameId, true);
+          }
+          if (gesture === g) {
+            applyLocalResizeRect(g, curScreenX, curScreenY);
+          }
+        }
+      })()
+        .catch((error) => {
+          gestureError(error);
+          if (gesture === g) endPointerInteraction();
+        })
+        .finally(() => {
+          g.pending = null;
+        });
+    } else {
+      g.pending = ipc
+        .beginWindowDrag(origin)
+        .catch((error) => {
+          gestureError(error);
+          if (gesture === g) endPointerInteraction();
+        })
+        .finally(() => {
+          g.pending = null;
+          pumpGesture(g);
+        });
+    }
   } else {
     if (tour.isActive() && !g.edge) {
       const moveX = e.clientX - g.lastX;
@@ -2162,10 +2283,27 @@ el.win.addEventListener('pointermove', (e) => {
       tour.moveStageWindowBy(moveX, moveY);
       return;
     }
+    if (g.edge) {
+      if (g.resizeCanvas) {
+        applyLocalResizeRect(g, e.screenX, e.screenY);
+      }
+      return;
+    }
     g.dirty = true;
     pumpGesture(g);
   }
 });
+
+function clearInlineResizeBox(): void {
+  if (isTauriRuntime()) {
+    for (const key of ['position', 'left', 'top', 'width', 'height']) {
+      el.win.style.removeProperty(key);
+    }
+  } else {
+    el.win.style.removeProperty('width');
+    el.win.style.removeProperty('height');
+  }
+}
 
 function endPointerInteraction(e?: PointerEvent): void {
   const g = gesture;
@@ -2188,19 +2326,35 @@ function endPointerInteraction(e?: PointerEvent): void {
     try {
       await g.pending;
       if (e?.type === 'pointerup' && !morph.active) {
-        if (g.edge) await ipc.stepCapsuleResize();
-        else await ipc.stepWindowDrag();
+        if (g.edge && g.resizeCanvas) {
+          applyLocalResizeRect(g, e.screenX, e.screenY);
+        } else if (!g.edge) {
+          await ipc.stepWindowDrag();
+        }
       }
     } finally {
       if (g.edge) {
-        const next = await ipc.endCapsuleResize();
+        const frameId = g.resizeCanvas?.frameId ?? 0;
+        const targetSize = g.finalRect;
+        const next = await ipc.endCapsuleResize(targetSize);
+        if (isTauriRuntime() && targetSize) {
+          await waitForViewport(targetSize, 160);
+        }
+        clearInlineResizeBox();
         if (!morph.active && state?.runtime.surface === 'capsule') applySnapshot(next, false);
-      } else await ipc.endWindowDrag();
+        if (isTauriRuntime() && frameId > 0) {
+          void ipc.revealMorphFrame(frameId, false).catch(gestureError);
+        }
+      } else {
+        await ipc.endWindowDrag();
+      }
     }
-  })().catch(gestureError).finally(() => {
-    endingGesture = false;
-    hoverEngine.onDragEnd();
-  });
+  })()
+    .catch(gestureError)
+    .finally(() => {
+      endingGesture = false;
+      hoverEngine.onDragEnd();
+    });
 }
 
 window.addEventListener('pointerup', endPointerInteraction, true);

@@ -4,6 +4,7 @@ test('repository link, fixed-size restore button and explicit update confirmatio
   await page.goto('/');
   await page.locator('[data-view="settings"]').click();
   const restore = page.locator('[data-act="reset-capsule-size"]');
+  await expect(restore.locator('..')).toContainText('拖动四角调节');
   const size = (act: string) => page.locator('[data-act="' + act + '"]').evaluate(el => [el.offsetWidth, el.offsetHeight]);
   expect(await size('reset-capsule-size')).toEqual(await size('open-data-dir'));
   expect(await restore.evaluate(el => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth)).toBe(true);

@@ -36,7 +36,7 @@ test('free focus stays orange and only accumulated pause time turns red', async 
   const orange = 'rgb(191, 96, 14)';
   const red = 'rgb(181, 56, 38)';
   await expect(page.locator('.cap-time')).toHaveCSS('color', orange);
-  await page.locator('.cap-bar').hover();
+  await page.locator('.cap-plus').hover();
   await page.locator('[data-act="to-standard"]').click();
   await expect(page.locator('.hero-clock')).toHaveCSS('color', orange);
   await expect(page.locator('#floatWindow')).not.toHaveClass(/is-morphing/);
@@ -52,7 +52,7 @@ test('paused expansion keeps the pause clock separate from the remaining time', 
   const win = page.locator('#floatWindow');
   await expect(win).toHaveAttribute('data-surface', 'capsule');
   await expect(win).not.toHaveClass(/is-morphing/);
-  await page.locator('.cap-bar').hover();
+  await page.locator('.cap-plus').hover();
   await page.locator('[data-act="pause-focus"]').click();
   await expect(win).toHaveAttribute('data-phase', 'PAUSED');
   await expect(page.locator('.cap-time')).toHaveCSS('color', 'rgb(181, 56, 38)');
@@ -87,7 +87,7 @@ test('capsule pause accumulates task pause, flips filament forward, escalates st
   expect(focusFilamentWidth).toBeLessThan(50);
 
   // Pause -> displays cumulative pause starting at 00:00 & filament flips to forward growth near 0%
-  await page.locator('.cap-bar').hover();
+  await page.locator('.cap-plus').hover();
   await page.locator('[data-act="pause-focus"]').click();
   await expect(win).toHaveAttribute('data-phase', 'PAUSED');
   await expect(win).toHaveAttribute('data-pause-stage', '1');
@@ -102,7 +102,7 @@ test('capsule pause accumulates task pause, flips filament forward, escalates st
   await expect(win).toHaveAttribute('data-phase', 'FOCUSING');
   await expect(page.locator('.cap-time')).toHaveText(/^1[01]:/);
 
-  await page.locator('.cap-bar').hover();
+  await page.locator('.cap-plus').hover();
   await page.locator('[data-act="pause-focus"]').click();
   await expect(page.locator('.cap-time')).toHaveText(/^02:/);
 
@@ -146,7 +146,7 @@ test('settings lightweight toggle disables automatic pause warning card expansio
 
   await page.locator('[data-act="start-focus"]').click();
   await expect(page.locator('#floatWindow[data-surface="capsule"]:not(.is-morphing)')).toBeVisible();
-  await page.locator('.cap-bar').hover();
+  await page.locator('.cap-plus').hover();
   await page.locator('[data-act="pause-focus"]').click();
 
   // Advance 12 minutes -> enters Stage 3/4 color & marquee, but Warning Card does NOT open!
@@ -185,7 +185,7 @@ test('home quick strike-off rotates tasks smoothly, supports undo, inline empty 
   // Start focus, expand to Home, run 10m, strike off task 1 -> stays FOCUSING on remaining 15m with task 2!
   await page.locator('[data-act="start-focus"]').click();
   await expect(page.locator('#floatWindow[data-surface="capsule"]:not(.is-morphing)')).toBeVisible();
-  await page.locator('.cap-bar').hover();
+  await page.locator('.cap-plus').hover();
   await page.locator('[data-act="to-standard"]').click();
   await expect(page.locator('#floatWindow[data-surface="standard"]:not(.is-morphing)')).toBeVisible();
 
@@ -215,7 +215,7 @@ test('home quick strike-off rotates tasks smoothly, supports undo, inline empty 
   // Start focus -> Pause -> Strike off while PAUSED -> exits pause cleanly to IDLE vernier dial!
   await page.locator('[data-act="start-focus"]').click();
   await expect(page.locator('#floatWindow[data-surface="capsule"]:not(.is-morphing)')).toBeVisible();
-  await page.locator('.cap-bar').hover();
+  await page.locator('.cap-plus').hover();
   await page.locator('[data-act="to-standard"]').click();
   await expect(page.locator('#floatWindow[data-surface="standard"]:not(.is-morphing)')).toBeVisible();
   await page.locator('[data-act="pause-focus"]').click();
@@ -234,7 +234,7 @@ test('hidden paused capsule reveals warning card at stage 3 and hides back on di
   await expect(win).not.toHaveClass(/is-morphing/);
 
   // Enter pause, expand to Home briefly to click hide-window? Better: pause via spacebar in capsule, then hide!
-  await page.locator('.cap-bar').hover();
+  await page.locator('.cap-plus').hover();
   await page.locator('[data-act="pause-focus"]').click();
   await expect(win).toHaveAttribute('data-phase', 'PAUSED');
 

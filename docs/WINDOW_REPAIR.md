@@ -84,7 +84,7 @@
 - **静默层**：纯导航、查看、打开/关闭/折叠、展开主界面/收束胶囊、隐藏、取消与加载更多保持静音。
 - **轻拨层（`Acoustic.playSwitch`）**：新增短促柔和的机械微咔哒（`1640Hz → 720Hz`, `9ms`），覆盖置顶、设置页全部开关/步进器/温和严格/晨纸夜墨、记录页分段/筛选/趋势维度/日期柱点选，以及补录时长与日期快捷切换（重复点击已选态不发冗余音，步进器达上下限时发柔阻音）。
 - **落定层（`Acoustic.playTap`）**：补齐「完成」按钮与确认卡「继续复盘 / 提前结束返主页」、删除任务、闪念转任务/移除、位置归位与恢复胶囊默认尺寸，保持与番茄流转/记录增删一致。
-- 在 [acoustic.ts](file:///D:/ccgui/FloatTodo/src/audio/acoustic.ts) 建立集中式 `ACTION_SOUND_MAP` 并补充 [acousticPolicy.test.ts](file:///D:/ccgui/FloatTodo/tests/acousticPolicy.test.ts)（前端单测 35/35、Playwright E2E 31/31 全通过）。
+- 在 [acoustic.ts](../src/audio/acoustic.ts) 建立集中式 `ACTION_SOUND_MAP` 并补充 [acousticPolicy.test.ts](../tests/acousticPolicy.test.ts)（前端单测 35/35、Playwright E2E 31/31 全通过）。
 
 ## 全项目交付前深度质量审计与缺陷清零
 
@@ -109,6 +109,19 @@
   - `hoverEngine` 释放胶囊按钮按压态时同步移除 `pointerup` 与 `pointercancel`，消除每次点击泄漏 1 个监听器；
   - 清理工作区全部 17 条 Clippy 告警，实现 `cargo clippy --workspace --all-targets -- -D warnings` 0 告警通过。
 - **验收与回归**：`pnpm typecheck` 0 错误、Vitest 35/35、Rust `cargo test --workspace` 26/26（新增 4 项审计单测）、`cargo clippy --workspace --all-targets -- -D warnings` 0 告警、Playwright E2E 35/35（新增 `e2e/audit-regression.spec.ts` 4 项），Release 已重编并同步启动。
+
+## 音频预热、三响提示音、五形态自适应胶囊与零闪动四角缩放
+
+基于实机体验反馈与录屏定位，在严格保留原有 4 阶暂停逻辑（红字停滞计时、正向细丝、警告卡、醒木三叩、暂停态常展控制区）与纸墨视觉语言的前提下，完成 7 项核心体验升级：
+
+- **首次滑动刻度尺必响**：[acoustic.ts](../src/audio/acoustic.ts) 新增 `Acoustic.unlock()`（首次任意用户手势及 `VernierDial.onPointerDown` 静默预热 WebView2 WASAPI 音频流），并以 `withContext` 在音频上下文异步恢复后补播，根治首次拖动 9ms 刻度脉冲被冷启动吞掉的问题。
+- **休息提示音统一响 3 下**：`Acoustic.playCompletion` 将 `bell`（铜磬）、`bamboo`（竹叩）、`chord`（晴磬）三种音色统一升级为自然渐落的三响节律，覆盖专注完成进入休息、休息结束以及设置页试听（快速切换音色时自动柔和淡出上一预览）。
+- **跳过休息直启新一轮 & 待机胶囊符号区分**：[commands/mod.rs](../src-tauri/src/commands/mod.rs) 与 [mockBackend.ts](../src/ipc/mockBackend.ts) 将 `skip_break` / `tray_skip_break` 改为 `exit_break(..., true)` 直接开始新一轮专注并切回胶囊（保持原有隐藏态回落）；真正未开始计时的 `IDLE` 胶囊采用极简无框 `▶` 符号（点击可直启专注）+ 柔和虚线静息框，与运行态暖橙呼吸点 `●` 一眼区分，零文字标签、不触碰既有 `PAUSED` 暂停逻辑。
+- **长标题单向无缝循环流动**：[renderers.ts](../src/views/renderers.ts) 与 [hoverEngine.ts](../src/motion/hoverEngine.ts) 为超长单行标题采用双副本单向无缝循环流动（每圈开头轻停 1.6s、左右双端羽化，绝不倒放；快捷键展开或拖拽/缩放时平滑减速暂停；多行卡片或拉宽能看全时自动静止）；`PAUSED` 2 阶段及以上仍完整保留原有红色暂停滚动条。
+- **快捷键仅移入右侧 `+` 号弹出**：[hoverEngine.ts](../src/motion/hoverEngine.ts) 将紧凑/卡片模式下的快捷键展开收束为仅移入 `.cap-plus` 触发（移入展开后的 `.cap-bay` 保持展开，离开 95ms 后柔和收起），彻底消除与胶囊拖拽及四角缩放的误触；宽幅条与四宫格工作台常驻展示、`PAUSED` 态保持原有常展。
+- **胶囊全尺寸五形态自适应 & FLIP 丝滑过渡**：[capsuleLayout.ts](../src/motion/capsuleLayout.ts) 与 [surfaces.css](../src/styles/surfaces.css) 建立 5 种专属布局形态（① 紧凑药丸、② 宽幅常驻条 `W≥390`、③ 迷你方卡顶行原位变身 `H≥72, W<300`、④ 舒展便签卡顶行共生 `H≥72, 300≤W<440`、⑤ 宽屏工作台右侧 `2×2` 四宫格控制岛 `H≥72, W≥440`，2D 磁吸高光同步支持四宫格跨行滑移），严格按可用像素向下取整行数（0 半字裁切、无副行），跨形态切换时通过 Web Animations API 执行 GPU FLIP 位移过渡并伴随轻微刻度哒声。
+- **四角圆弧缩放 & 单画布零闪动架构**：取消四条直边缩放热区，仅保留四角圆弧补偿热区（`18–24px` 角盒 + 4px 防误触死区 + 22.5° 软轴向吸附支持纯横/纯纵/斜拉 + 悬停微光弧线手柄）；[commands/mod.rs](../src-tauri/src/commands/mod.rs) 与 [main.ts](../src/main.ts) 将缩放升级为单静态透明画布（`begin_capsule_resize` 以 `bridge + DwmFlush` 一次性扩至最大可达包络、拖拽全程 0 次 `SetWindowPos` 零交换链重建、`end_capsule_resize` 一次性提交落盘），彻底消除录屏 `00:07` 的整窗闪白消失与卡顿。
+- **验收与回归**：`pnpm typecheck` 0 错误、Vitest 36/36、Rust `cargo test --workspace` 40/40、`cargo clippy --workspace --all-targets -- -D warnings` 0 告警、Playwright E2E 40/40 全部通过，Release 已重编并重启。
 
 ## 第二阶段 · 第一阶段验收后再做
 

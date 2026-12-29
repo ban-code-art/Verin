@@ -99,6 +99,10 @@ body.is-browser-preview[data-theme="night"] {
 .float-window[data-surface="capsule"][data-show-time="0"] {
   width: var(--cap-w, 294px);
 }
+.float-window[data-surface="capsule"][data-phase="IDLE"] {
+  border: 1px dashed var(--border-strong);
+  box-shadow: none;
+}
 .float-window[data-surface="capsule"].is-resizing {
   transition: none !important;
 }

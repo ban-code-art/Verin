@@ -44,7 +44,7 @@ test('records filter, short aborted duration in seconds, and backdated manual lo
   // Start focus and immediately abort (<5s) -> creates a short aborted session
   await page.locator('[data-act="start-focus"]').click();
   await expect(page.locator('#floatWindow[data-surface="capsule"]:not(.is-morphing)')).toBeVisible();
-  await page.locator('.cap-bar').hover();
+  await page.locator('.cap-plus').hover();
   await page.locator('[data-act="to-standard"]').click();
   await expect(page.locator('#floatWindow[data-surface="standard"]:not(.is-morphing)')).toBeVisible();
   await page.locator('[data-act="abort-focus"]').click();

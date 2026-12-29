@@ -42,13 +42,28 @@ pub struct DragSession {
 }
 
 pub struct ResizeSession {
+    pub frame_id: u64,
     pub edge: ResizeEdge,
     pub origin: RectF,
+    pub canvas: RectF,
     pub start_cursor_x: i32,
     pub start_cursor_y: i32,
     pub dpi_scale: f64,
     pub bounds: WorkArea,
     pub monitor_id: String,
+}
+
+#[derive(Debug, Serialize, Clone, Copy)]
+#[serde(rename_all = "camelCase")]
+pub struct ResizeCanvasDto {
+    pub frame_id: u64,
+    pub canvas: RectF,
+    pub origin: RectF,
+    pub dpi_scale: f64,
+    pub min_w: f64,
+    pub max_w: f64,
+    pub min_h: f64,
+    pub max_h: f64,
 }
 
 #[derive(Debug, Serialize, Clone, Copy)]
@@ -1171,7 +1186,7 @@ pub fn skip_break(
         .map_err(|_| AppError::Internal("lock".into()))?;
     let core = &mut *guard;
     let pre = core.engine.runtime.pre_break_surface;
-    core.engine.exit_break(&core.conn, false)?;
+    core.engine.exit_break(&core.conn, true)?;
     if pre != floattodo_core::domain::models::PreBreakSurface::Standard {
         core.engine.runtime.surface = WindowSurface::Capsule;
         core.engine.runtime.capsule_visible =
@@ -2298,7 +2313,7 @@ pub fn begin_capsule_resize(
     state: State<'_, AppState>,
     edge: ResizeEdge,
     origin: Option<(f64, f64)>,
-) -> Result<(), AppError> {
+) -> Result<Option<ResizeCanvasDto>, AppError> {
     #[cfg(windows)]
     {
         let mut core = state
@@ -2309,24 +2324,27 @@ pub fn begin_capsule_resize(
             || core.engine.runtime.surface != WindowSurface::Capsule
             || core.morph_canvas.is_some()
         {
-            return Ok(());
+            return Ok(None);
         }
         let Some(hwnd) = get_main_hwnd(&app) else {
-            return Ok(());
+            return Ok(None);
         };
         let Some(rc) = win32::get_window_rect_physical(hwnd) else {
-            return Ok(());
+            return Ok(None);
         };
         let Some((cx, cy)) = win32::get_cursor_pos_physical() else {
-            return Ok(());
+            return Ok(None);
         };
         let Some(mon) = win32::get_window_monitor(hwnd) else {
-            return Ok(());
+            return Ok(None);
         };
         let bounds = bounds_for_surface(WindowSurface::Capsule, mon.monitor_area, mon.work_area);
         core.tooltip.hide();
         core.toast.hide();
-        let dpi = mon.work_area.dpi_scale;
+        core.slip_origin = None;
+        core.warning_card_origin = None;
+
+        let dpi = mon.work_area.dpi_scale.max(0.5);
         let (cx, cy) = origin
             .map(|(x, y)| {
                 (
@@ -2335,18 +2353,106 @@ pub fn begin_capsule_resize(
                 )
             })
             .unwrap_or((cx, cy));
+
+        let max_w_phys = logical_to_physical(CAPSULE_MAX_WIDTH as f64, dpi);
+        let max_h_phys = logical_to_physical(CAPSULE_MAX_HEIGHT as f64, dpi);
+        let orig_l = rc.x;
+        let orig_t = rc.y;
+        let orig_r = rc.x + rc.w;
+        let orig_b = rc.y + rc.h;
+
+        let canvas_l = match edge {
+            ResizeEdge::W | ResizeEdge::Nw | ResizeEdge::Sw => {
+                (bounds.left as f64).max(orig_r - max_w_phys).min(orig_l)
+            }
+            _ => orig_l,
+        };
+        let canvas_r = match edge {
+            ResizeEdge::E | ResizeEdge::Ne | ResizeEdge::Se => {
+                (bounds.right as f64).min(orig_l + max_w_phys).max(orig_r)
+            }
+            _ => orig_r,
+        };
+        let canvas_t = match edge {
+            ResizeEdge::N | ResizeEdge::Ne | ResizeEdge::Nw => {
+                (bounds.top as f64).max(orig_b - max_h_phys).min(orig_t)
+            }
+            _ => orig_t,
+        };
+        let canvas_b = match edge {
+            ResizeEdge::S | ResizeEdge::Se | ResizeEdge::Sw => {
+                (bounds.bottom as f64).min(orig_t + max_h_phys).max(orig_b)
+            }
+            _ => orig_b,
+        };
+        let canvas_phys = RectF {
+            x: canvas_l.floor(),
+            y: canvas_t.floor(),
+            w: (canvas_r - canvas_l).ceil().max(rc.w),
+            h: (canvas_b - canvas_t).ceil().max(rc.h),
+        };
+
+        core.next_morph_id += 1;
+        let frame_id = core.next_morph_id;
+        let pinned = core.engine.settings.pinned;
+        let radius = capsule_border_radius_logical(rc.h / dpi);
+
+        if canvas_phys != rc && core.bridge.hold_frame(hwnd, rc, radius * dpi, pinned) {
+            win32::clip_transition(
+                hwnd,
+                Some(RectF {
+                    x: rc.x - canvas_phys.x,
+                    y: rc.y - canvas_phys.y,
+                    w: rc.w,
+                    h: rc.h,
+                }),
+            );
+            core.bridge_phase = Some((frame_id, true));
+            schedule_reveal_fallback(&app, &state, frame_id, true, 300);
+        }
+        if canvas_phys != rc {
+            win32::set_window_bounds_physical(hwnd, canvas_phys, pinned);
+            win32::ensure_visible_no_activate(hwnd);
+        }
+
         core.resize = Some(ResizeSession {
+            frame_id,
             edge,
             origin: rc,
+            canvas: canvas_phys,
             start_cursor_x: cx,
             start_cursor_y: cy,
-            dpi_scale: mon.work_area.dpi_scale,
+            dpi_scale: dpi,
             bounds,
             monitor_id: mon.monitor_id,
         });
+
+        Ok(Some(ResizeCanvasDto {
+            frame_id,
+            canvas: RectF {
+                x: canvas_phys.x / dpi,
+                y: canvas_phys.y / dpi,
+                w: canvas_phys.w / dpi,
+                h: canvas_phys.h / dpi,
+            },
+            origin: RectF {
+                x: (rc.x - canvas_phys.x) / dpi,
+                y: (rc.y - canvas_phys.y) / dpi,
+                w: rc.w / dpi,
+                h: rc.h / dpi,
+            },
+            dpi_scale: dpi,
+            min_w: CAPSULE_MIN_WIDTH as f64,
+            max_w: CAPSULE_MAX_WIDTH as f64,
+            min_h: CAPSULE_MIN_HEIGHT as f64,
+            max_h: CAPSULE_MAX_HEIGHT as f64,
+        }))
     }
-    let _ = (&app, &state, edge);
-    Ok(())
+    #[cfg(not(windows))]
+    {
+        let _ = (&app, &state, edge, origin);
+        Ok(None)
+    }
 }
 
 #[tauri::command]
@@ -2430,6 +2536,7 @@ pub fn step_capsule_resize(
 pub fn end_capsule_resize(
     app: AppHandle,
     state: State<'_, AppState>,
+    final_rect: Option<RectF>,
 ) -> Result<BootstrapStateDto, AppError> {
     let mut core = state
         .core
@@ -2437,46 +2544,80 @@ pub fn end_capsule_resize(
         .map_err(|_| AppError::Internal("lock".into()))?;
     #[cfg(windows)]
     if let Some(rs) = core.resize.take() {
+        reveal_frame(&app, &mut core, rs.frame_id, true);
         if let Some(hwnd) = get_main_hwnd(&app) {
-            if let Some(rc) = win32::get_window_rect_physical(hwnd) {
-                let dpi = rs.dpi_scale.max(0.5);
-                let lw = (rc.w / dpi)
-                    .round()
-                    .clamp(CAPSULE_MIN_WIDTH as f64, CAPSULE_MAX_WIDTH as f64)
-                    as i32;
-                let lh = (rc.h / dpi)
-                    .round()
-                    .clamp(CAPSULE_MIN_HEIGHT as f64, CAPSULE_MAX_HEIGHT as f64)
-                    as i32;
-                let now_ms = chrono::Utc::now().timestamp_millis();
-                core.engine.settings.capsule_width = lw;
-                core.engine.settings.capsule_height = lh;
-                core.engine.settings.capsule_custom_size = true;
-                let _ = repo::save_settings(&core.conn, &core.engine.settings, now_ms);
+            let dpi = rs.dpi_scale.max(0.5);
+            let min_w = logical_to_physical(CAPSULE_MIN_WIDTH as f64, dpi);
+            let max_w = logical_to_physical(CAPSULE_MAX_WIDTH as f64, dpi);
+            let min_h = logical_to_physical(CAPSULE_MIN_HEIGHT as f64, dpi);
+            let max_h = logical_to_physical(CAPSULE_MAX_HEIGHT as f64, dpi);
 
-                let pos = SavedWindowPos {
-                    x: rc.x.round() as i32,
-                    y: rc.y.round() as i32,
-                    monitor_id: rs.monitor_id.clone(),
-                    work_sig: rs.bounds.signature(),
-                    dpi_scale: dpi,
-                    is_custom: true,
-                };
-                let _ = repo::save_window_position(&core.conn, "capsule", &pos, now_ms);
-                core.anchored_capsule_rect = Some(rc);
-                core.anchored_capsule_monitor = Some(rs.monitor_id);
-                core.anchored_capsule_dpi = Some(dpi);
-                core.capsule_overlaps_taskbar = win32::window_overlaps_taskbar(hwnd);
+            let desired = if let Some(rel) = final_rect {
+                let w = (rel.w * dpi).clamp(min_w, max_w).round();
+                let h = (rel.h * dpi).clamp(min_h, max_h).round();
+                clamp_rect(
+                    RectF {
+                        x: (rs.canvas.x + rel.x * dpi).round(),
+                        y: (rs.canvas.y + rel.y * dpi).round(),
+                        w,
+                        h,
+                    },
+                    rs.bounds,
+                )
+            } else {
+                win32::get_window_rect_physical(hwnd).unwrap_or(rs.origin)
+            };
 
-                if core.engine.settings.pinned {
-                    win32::bring_above_taskbar(hwnd);
+            let pinned = core.engine.settings.pinned;
+            let radius = capsule_border_radius_logical(desired.h / dpi);
+            if win32::get_window_rect_physical(hwnd) != Some(desired) {
+                if core.engine.runtime.capsule_visible
+                    && core.bridge.hold_frame(hwnd, desired, radius * dpi, pinned)
+                {
+                    core.bridge_phase = Some((rs.frame_id, false));
+                    schedule_reveal_fallback(&app, &state, rs.frame_id, false, 300);
+                } else {
+                    core.bridge.hide();
                 }
+                win32::set_window_bounds_physical(hwnd, desired, pinned);
+            }
+
+            let lw = (desired.w / dpi)
+                .round()
+                .clamp(CAPSULE_MIN_WIDTH as f64, CAPSULE_MAX_WIDTH as f64)
+                as i32;
+            let lh = (desired.h / dpi)
+                .round()
+                .clamp(CAPSULE_MIN_HEIGHT as f64, CAPSULE_MAX_HEIGHT as f64)
+                as i32;
+            let now_ms = chrono::Utc::now().timestamp_millis();
+            core.engine.settings.capsule_width = lw;
+            core.engine.settings.capsule_height = lh;
+            core.engine.settings.capsule_custom_size = true;
+            let _ = repo::save_settings(&core.conn, &core.engine.settings, now_ms);
+
+            let pos = SavedWindowPos {
+                x: desired.x.round() as i32,
+                y: desired.y.round() as i32,
+                monitor_id: rs.monitor_id.clone(),
+                work_sig: rs.bounds.signature(),
+                dpi_scale: dpi,
+                is_custom: true,
+            };
+            let _ = repo::save_window_position(&core.conn, "capsule", &pos, now_ms);
+            core.anchored_capsule_rect = Some(desired);
+            core.anchored_capsule_monitor = Some(rs.monitor_id);
+            core.anchored_capsule_dpi = Some(dpi);
+            core.capsule_overlaps_taskbar = win32::window_overlaps_taskbar(hwnd);
+
+            if core.engine.settings.pinned {
+                win32::bring_above_taskbar(hwnd);
             }
         }
     }
     #[cfg(not(windows))]
     {
-        let _ = &app;
+        let _ = (&app, final_rect);
         core.resize = None;
     }
     build_bootstrap_dto(&core, false)
@@ -3135,7 +3276,7 @@ pub fn handle_tray_action(app: &AppHandle, action: &str) {
                 ) {
                     let core = &mut *core;
                     let pre = core.engine.runtime.pre_break_surface;
-                    core.engine.exit_break(&core.conn, false)?;
+                    core.engine.exit_break(&core.conn, true)?;
                     if pre != floattodo_core::domain::models::PreBreakSurface::Standard {
                         core.engine.runtime.surface = WindowSurface::Capsule;
                         core.engine.runtime.capsule_visible =

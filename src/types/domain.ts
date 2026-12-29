@@ -8,6 +8,7 @@ export type PomodoroPhase =
   | 'BREAK_DONE';
 
 export type WindowSurface = 'capsule' | 'standard' | 'rest';
+export type CapsuleArchetype = 'compact' | 'wide' | 'mini-card' | 'note-card' | 'studio-card';
 export type PreBreakSurface = 'capsule' | 'standard' | 'hidden';
 export type ResizeEdge = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 export type BreakKind = 'short' | 'long';
@@ -157,6 +158,17 @@ export interface TimerTickPayload {
 export interface VisualRect { x: number; y: number; w: number; h: number }
 
 export interface ResizeStep { width: number; height: number }
+
+export interface ResizeCanvas {
+  frameId: number;
+  canvas: VisualRect;
+  origin: VisualRect;
+  dpiScale: number;
+  minW: number;
+  maxW: number;
+  minH: number;
+  maxH: number;
+}
 
 export interface MorphCanvas {
   id: number;

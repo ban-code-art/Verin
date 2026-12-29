@@ -125,18 +125,35 @@ export function renderCapsule(state: BootstrapState, flags: UiViewFlags): string
         ? 'is-roll-to-focus'
         : '';
   const useMarquee = Boolean(isPaused && pauseEsc && pauseEsc.stage >= 2);
-  const taskLineHtml = useMarquee && pauseEsc
-    ? `<span class="cap-task" data-cap-marquee><span class="cap-marquee-item">${esc(pauseEsc.marqueeCopy)}</span><span class="cap-marquee-item" aria-hidden="true">${esc(pauseEsc.marqueeCopy)}</span></span>`
-    : `<span class="cap-task">${isOver ? '复盘 · ' : isPaused ? '已停滞 · ' : ''}${task ? esc(task.name) : '自由专注'}</span>`;
+  const plainTitle = `${isOver ? '复盘 · ' : isPaused ? '已停滞 · ' : ''}${task ? esc(task.name) : '自由专注'}`;
+  const taskLineHtml =
+    useMarquee && pauseEsc
+      ? `<span class="cap-task" data-cap-marquee><span class="cap-marquee-item">${esc(pauseEsc.marqueeCopy)}</span><span class="cap-marquee-item" aria-hidden="true">${esc(pauseEsc.marqueeCopy)}</span></span>`
+      : `<span class="cap-task-track" data-cap-loop-track><span class="cap-task">${plainTitle}</span><span class="cap-task-clone" aria-hidden="true">${plainTitle}</span></span>`;
+
+  const statusSymbolHtml = isIdle
+    ? `<button type="button" class="cap-idle-play" data-act="start-focus" data-tip="开始专注" aria-label="开始专注"><svg viewBox="0 0 16 16"><path d="M4.2 2.8l9.2 5.2-9.2 5.2z"/></svg></button>`
+    : `<span class="status-led ${ledCls}"></span>`;
 
   return `
     <div class="cap-bar" data-drag-handle data-hscheme="dock">
       <span class="cap-specular-track" aria-hidden="true"></span>
-      <span class="status-led ${ledCls}"></span>
-      ${showClock ? `<span class="cap-time ${rollCls}" data-live-clock>${clockDisplay}</span>` : ''}
-      <span class="cap-task-wrap ${useMarquee ? 'is-marquee' : ''}">
-        ${taskLineHtml}
-      </span>
+      <svg class="cap-corner-arc nw" viewBox="0 0 22 22" aria-hidden="true"><path d="M 3.5 15.5 A 12 12 0 0 1 15.5 3.5"/></svg>
+      <svg class="cap-corner-arc ne" viewBox="0 0 22 22" aria-hidden="true"><path d="M 3.5 15.5 A 12 12 0 0 1 15.5 3.5"/></svg>
+      <svg class="cap-corner-arc sw" viewBox="0 0 22 22" aria-hidden="true"><path d="M 3.5 15.5 A 12 12 0 0 1 15.5 3.5"/></svg>
+      <svg class="cap-corner-arc se" viewBox="0 0 22 22" aria-hidden="true"><path d="M 3.5 15.5 A 12 12 0 0 1 15.5 3.5"/></svg>
+
+      <div class="cap-status-group">
+        ${statusSymbolHtml}
+        ${showClock ? `<span class="cap-time ${rollCls}" data-live-clock>${clockDisplay}</span>` : ''}
+      </div>
+
+      <div class="cap-task-area">
+        <span class="cap-inline-status">${statusSymbolHtml}</span>
+        <span class="cap-task-wrap ${useMarquee ? 'is-marquee' : ''}">
+          ${taskLineHtml}
+        </span>
+      </div>
 
       <div class="cap-bay" data-no-drag>
         <span class="cap-bay-tray" aria-hidden="true"></span>
@@ -897,7 +914,7 @@ export function renderSettingsPage(state: BootstrapState, update: import('../ipc
         <div class="set-row">
           <div>
             <div class="set-name">悬浮胶囊尺寸</div>
-            <div class="set-desc" title="拖动胶囊边缘或四角可调整尺寸">${s.capsuleCustomSize ? '当前' : '默认'} ${getEffectiveCapsuleSize(s).width} × ${getEffectiveCapsuleSize(s).height}px · 拖动边缘调节</div>
+            <div class="set-desc" title="拖动胶囊四角可调整尺寸">${s.capsuleCustomSize ? '当前' : '默认'} ${getEffectiveCapsuleSize(s).width} × ${getEffectiveCapsuleSize(s).height}px · 拖动四角调节</div>
           </div>
           <button class="btn subtle" style="height:26px;padding:0 10px;font-size:11.5px" data-act="reset-capsule-size" ${s.capsuleCustomSize ? '' : 'disabled'}>恢复默认</button>
         </div>

@@ -27,7 +27,7 @@ async function startCapsule(page: Page, advance = false) {
     });
     await expect(page.locator('.cap-time')).toHaveText(/^18:/);
   }
-  await page.locator('.cap-bar').hover();
+  await page.locator('.cap-plus').hover();
 }
 
 test('standard interruption replaces navigation without moving the window or controls', async ({ page }) => {
@@ -82,12 +82,12 @@ test('finish sheet joins expansion, cancels back and can finish review directly'
   await expect(sheet).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#floatWindow[data-surface="capsule"]:not(.is-morphing)')).toBeVisible();
-  await page.locator('.cap-bar').hover();
+  await page.locator('.cap-plus').hover();
   await page.locator('[data-act="finish-focus"]').click();
   await expect(sheet).toBeVisible();
   await page.locator('#mOverlearn').click();
   await expect(page.locator('#floatWindow[data-surface="capsule"]:not(.is-morphing)')).toBeVisible();
-  await page.locator('.cap-bar').hover();
+  await page.locator('.cap-plus').hover();
   await page.locator('[data-act="finish-overlearning"]').click();
   await expect(page.locator('#toastPill.visible')).toContainText('已结束复盘');
 });
@@ -187,7 +187,7 @@ test('task stays visible when expanding and collapsing with both timers hidden',
   await expect(shell).not.toHaveClass(/is-morphing/);
   const title = await page.locator('.cap-task').innerText();
   await expect(page.locator('.cap-time')).toHaveCount(0);
-  await page.locator('.cap-bar').hover();
+  await page.locator('.cap-plus').hover();
   for (const action of ['to-standard', 'to-capsule']) {
     const mid = page.waitForFunction(() => {
       const w = document.querySelector('#floatWindow.is-morphing');
@@ -204,7 +204,7 @@ test('task stays visible when expanding and collapsing with both timers hidden',
 test('capsule tooltip is styled, delayed and inside the viewport', async ({ page }) => {
   await ready(page);
   await page.locator('[data-act="start-focus"]').click();
-  await page.locator('.cap-bar').hover();
+  await page.locator('.cap-plus').hover();
   const pause = page.locator('[data-act="pause-focus"]');
   await pause.hover();
   await page.waitForTimeout(150);
@@ -222,7 +222,7 @@ test('capsule tooltip is styled, delayed and inside the viewport', async ({ page
 test('hidden focus reveals the rest view and returns to a hidden capsule', async ({ page }) => {
   await ready(page);
   await page.locator('[data-act="start-focus"]').click();
-  await page.locator('.cap-bar').hover();
+  await page.locator('.cap-plus').hover();
   await page.locator('[data-act="to-standard"]').click();
   await page.locator('#floatWindow').evaluate(e => {
     Object.assign((e as HTMLElement).style, { position: 'fixed', top: '370px', left: '904px' });
@@ -310,7 +310,7 @@ test('capsule action tray fully covers pause button and hover highlight after mo
   await startCapsule(page);
 
   const assertCovered = async () => {
-    await page.locator('.cap-bar').hover();
+    await page.locator('.cap-plus').hover();
     const pauseBtn = page.locator('.cap-btn[data-act="pause-focus"]');
     await expect(pauseBtn).toBeVisible();
     await pauseBtn.hover();

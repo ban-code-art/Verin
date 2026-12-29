@@ -7,6 +7,7 @@ import type {
   MorphCanvas,
   QuickCompleteOutcome,
   ResetRoundOutcome,
+  ResizeCanvas,
   ResizeEdge,
   ResizeStep,
   SessionFilter,
@@ -114,9 +115,11 @@ const tauriIpc = {
   beginWindowDrag: (origin: [number, number]) => invoke<void>('begin_window_drag', { origin }),
   stepWindowDrag: () => invoke<{ x: number; y: number }>('step_window_drag'),
   endWindowDrag: () => invoke<void>('end_window_drag'),
-  beginCapsuleResize: (edge: ResizeEdge, origin: [number, number]) => invoke<void>('begin_capsule_resize', { edge, origin }),
+  beginCapsuleResize: (edge: ResizeEdge, origin: [number, number]) =>
+    invoke<ResizeCanvas | null>('begin_capsule_resize', { edge, origin }),
   stepCapsuleResize: () => invoke<ResizeStep>('step_capsule_resize'),
-  endCapsuleResize: () => invoke<BootstrapState>('end_capsule_resize'),
+  endCapsuleResize: (finalRect?: VisualRect | null) =>
+    invoke<BootstrapState>('end_capsule_resize', { finalRect: finalRect ?? null }),
   expandSlipBounds: (open: boolean) => invoke<boolean>('expand_slip_bounds', { open }),
   setPauseWarningCardBounds: (open: boolean, keepVisible: boolean) =>
     invoke<boolean>('set_pause_warning_card_bounds', { open, keepVisible }),
