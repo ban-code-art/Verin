@@ -123,7 +123,6 @@ impl PomodoroEngine {
                 conn,
                 tid,
                 self.runtime.task_paused_sec.max(0.0),
-                self.clock.wall_ms(),
             )?;
         }
         Ok(())
@@ -556,7 +555,7 @@ impl PomodoroEngine {
         }
 
         repo::set_task_done(conn, undo.task_id, false, now_ms)?;
-        repo::set_task_paused_sec(conn, undo.task_id, undo.previous_task_paused_sec, now_ms)?;
+        repo::set_task_paused_sec(conn, undo.task_id, undo.previous_task_paused_sec)?;
 
         if let Some(sid) = undo.slice_session_id {
             repo::rollback_session_slice(conn, sid, undo.task_id, undo.slice_actual_sec, now_ms)?;

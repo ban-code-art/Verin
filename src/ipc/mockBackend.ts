@@ -249,7 +249,7 @@ export function createMockBackend() {
 
   function snapshot(): BootstrapState {
     return {
-      version: '1.0.2',
+      version: '1.0.3',
       settings: { ...settings },
       tasks: tasks.map((t) => ({ ...t, subs: t.subs.map((s) => ({ ...s })) })),
       laterItems: laterItems.map((l) => ({ ...l })),
@@ -854,6 +854,11 @@ export function createMockBackend() {
     updateTask: async (id: number, name: string, note: string, subs: string[]) => {
       const t = tasks.find((x) => x.id === id);
       if (t) {
+        const steps = subs.map(text => text.trim()).filter(Boolean);
+        if (t.name === name.trim() && t.note === note.trim() &&
+            t.subs.length === steps.length && t.subs.every((sub, i) => sub.text === steps[i])) {
+          return snapshot();
+        }
         const old = new Map<string, boolean[]>();
         for (const sub of [...t.subs].reverse()) {
           if (!old.has(sub.text)) old.set(sub.text, []);
@@ -862,7 +867,7 @@ export function createMockBackend() {
         t.name = name.trim();
         t.note = note.trim();
         t.updatedAt = Date.now();
-        t.subs = subs.map((text, idx) => ({
+        t.subs = steps.map((text, idx) => ({
           id: ++nextId,
           taskId: id,
           text,

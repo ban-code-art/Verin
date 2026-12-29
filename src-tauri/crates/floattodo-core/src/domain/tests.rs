@@ -33,6 +33,33 @@ mod tests {
     }
 
     #[test]
+    fn checkpoints_persist_pause_without_editing_tasks() {
+        let (paths, conn, clock, mut eng) = setup_engine(AppSettings::default());
+        let task = repo::create_task(&conn, "A", "", &[], 100).unwrap();
+        eng.select_current_task(&conn, Some(task.id)).unwrap();
+        conn.execute_batch("CREATE TEMP TABLE writes(tid INTEGER);
+            CREATE TEMP TRIGGER track AFTER UPDATE ON tasks BEGIN
+            INSERT INTO writes VALUES(new.id); END;").unwrap();
+        eng.checkpoint(&conn).unwrap();
+        eng.checkpoint(&conn).unwrap();
+        eng.start_focus(&conn, None).unwrap();
+        clock.advance_secs(5);
+        eng.checkpoint(&conn).unwrap();
+        eng.pause_focus(&conn).unwrap();
+        let writes = || conn.query_row("SELECT COUNT(*) FROM writes", [], |r| r.get::<_, i64>(0)).unwrap();
+        assert_eq!(writes(), 0);
+        clock.advance_secs(5);
+        eng.checkpoint(&conn).unwrap();
+        eng.checkpoint(&conn).unwrap();
+        assert_eq!(writes(), 1);
+        let saved = repo::get_task_by_id(&conn, task.id).unwrap().unwrap();
+        assert_eq!(saved.updated_at, task.updated_at);
+        assert_eq!(saved.paused_sec, 5.0);
+        drop(conn);
+        let _ = fs::remove_dir_all(paths.data_dir);
+    }
+
+    #[test]
     fn monotonic_clock_ignores_os_time_jumps_and_reconciles_sleep() {
         let (paths, conn, clock, mut eng) = setup_engine(AppSettings::default());
         eng.start_focus(&conn, None).expect("start");

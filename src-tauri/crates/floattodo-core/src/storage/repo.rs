@@ -279,6 +279,12 @@ pub fn update_task(
     }
     let existing = get_task_by_id(conn, id)?
         .ok_or_else(|| AppError::NotFound(format!("task {id} not found")))?;
+    if existing.name == trimmed
+        && existing.note == trimmed_note
+        && existing.subs.iter().map(|sub| sub.text.as_str()).eq(clean_subs.iter().copied())
+    {
+        return Ok(existing);
+    }
     // Equal labels are distinct steps. Match occurrences in their original order.
     let mut progress: HashMap<String, Vec<bool>> = HashMap::new();
     for sub in existing.subs.into_iter().rev() {
@@ -310,10 +316,10 @@ pub fn update_task(
 pub fn set_task_done(conn: &Connection, id: i64, done: bool, now_ms: i64) -> Result<(), AppError> {
     let completed_at = if done { Some(now_ms) } else { None };
     let changed = conn.execute(
-        "UPDATE tasks SET done = ?1, updated_at = ?2, completed_at = ?3 WHERE id = ?4",
+        "UPDATE tasks SET done = ?1, updated_at = ?2, completed_at = ?3 WHERE id = ?4 AND done != ?1",
         params![if done { 1 } else { 0 }, now_ms, completed_at, id],
     )?;
-    if changed == 0 {
+    if changed == 0 && get_task_by_id(conn, id)?.is_none() {
         return Err(AppError::NotFound(format!("task {id} not found")));
     }
     Ok(())
@@ -327,7 +333,7 @@ pub fn toggle_task_done(conn: &Connection, id: i64, now_ms: i64) -> Result<bool,
     let next = cur == 0;
     set_task_done(conn, id, next, now_ms)?;
     if !next {
-        set_task_paused_sec(conn, id, 0.0, now_ms)?;
+        set_task_paused_sec(conn, id, 0.0)?;
     }
     Ok(next)
 }
@@ -343,11 +349,12 @@ pub fn set_task_paused_sec(
     conn: &Connection,
     id: i64,
     paused_sec: f64,
-    now_ms: i64,
 ) -> Result<(), AppError> {
+    // A timer checkpoint is not a task edit. Avoid even firing UPDATE triggers
+    // when the persisted pause counter is already current.
     conn.execute(
-        "UPDATE tasks SET paused_sec = ?1, updated_at = ?2 WHERE id = ?3",
-        params![paused_sec.max(0.0), now_ms, id],
+        "UPDATE tasks SET paused_sec = ?1 WHERE id = ?2 AND paused_sec IS NOT ?1",
+        params![paused_sec.max(0.0), id],
     )?;
     Ok(())
 }
@@ -408,7 +415,7 @@ pub fn credit_task_focus(
          SET done_pomo = done_pomo + ?1,
              actual_sec = actual_sec + ?2,
              updated_at = ?3
-         WHERE id = ?4",
+         WHERE id = ?4 AND (?1 > 0 OR ?2 > 0)",
         params![pomo_credit.max(0), actual_sec.max(0), now_ms, task_id],
     )?;
     Ok(())

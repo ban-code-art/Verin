@@ -25,6 +25,25 @@ mod tests {
     }
 
     #[test]
+    fn unchanged_task_save_preserves_timestamp_and_substep_identity() {
+        let paths = temp_paths("no_op_save");
+        let (conn, _) = db::open_and_initialize(&paths).unwrap();
+        let t = repo::create_task(&conn, "A", "B", &["C".into()], 100).unwrap();
+        let same = repo::update_task(&conn, t.id, " A ", "B", &[" C ".into(), "".into()], 200).unwrap();
+        assert_eq!(same.updated_at, 100);
+        assert_eq!(same.subs[0].id, t.subs[0].id);
+        repo::set_task_done(&conn, t.id, false, 210).unwrap();
+        repo::credit_task_focus(&conn, t.id, 0, 0, 220).unwrap();
+        assert_eq!(repo::get_task_by_id(&conn, t.id).unwrap().unwrap().updated_at, 100);
+        let edit = repo::update_task(&conn, t.id, "A", "B", &["D".into()], 300).unwrap();
+        assert_eq!(edit.updated_at, 300);
+        let edit = repo::update_task(&conn, t.id, "A", "changed", &["D".into()], 400).unwrap();
+        assert_eq!(edit.updated_at, 400);
+        drop(conn);
+        let _ = fs::remove_dir_all(paths.data_dir);
+    }
+
+    #[test]
     fn sqlite_crud_foreign_keys_and_real_7day_stats() {
         let paths = temp_paths("crud");
         let (conn, info) = db::open_and_initialize(&paths).expect("init db");
@@ -251,7 +270,7 @@ mod tests {
 
         let t = repo::create_task(&conn, "测试累计暂停", "", &[], now).expect("create");
         assert_eq!(t.paused_sec, 0.0);
-        repo::set_task_paused_sec(&conn, t.id, 425.5, now + 1000).expect("set pause");
+        repo::set_task_paused_sec(&conn, t.id, 425.5).expect("set pause");
         let loaded = repo::get_task_by_id(&conn, t.id).expect("get").expect("some");
         assert!((loaded.paused_sec - 425.5).abs() < 0.01);
 
