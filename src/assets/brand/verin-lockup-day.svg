@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96" width="420" height="96">
+  <g transform="translate(10, -2)">
+    <path d="M 22.65 22.46 L 39.13 65.40 A 9.5 9.5 0 0 0 56.87 65.40 L 60.45 56.07" fill="none" stroke="#1F1D1A" stroke-width="13.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="67.44" y1="37.86" x2="73.35" y2="22.46" stroke="#C34A30" stroke-width="13.5" stroke-linecap="round"/>
+  </g>
+  <text x="104" y="62" fill="#1F1D1A" font-family="Plus Jakarta Sans, Segoe UI, sans-serif" font-size="42" font-weight="600" letter-spacing="-0.025em">Verin</text>
+  <line x1="226" y1="31" x2="226" y2="65" stroke="rgba(38,32,24,0.16)" stroke-width="1.5" stroke-linecap="round"/>
+  <text x="246" y="57" fill="#625D54" font-family="Noto Serif SC, Songti SC, Georgia, serif" font-size="22" font-weight="400" letter-spacing="0.12em">墨刻时仪</text>
+</svg>

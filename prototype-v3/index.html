@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FloatTodo · 墨刻时仪（胶囊微交互与形态过渡）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&family=Noto+Serif+SC:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-theme="day">
+  <div class="desktop-stage" id="desktopStage" data-taskbar="bottom">
+    <!-- Optional Debug Overlay: Work Area Boundary Guides & Dynamic Visual Anchor -->
+    <div class="debug-workarea-guide" id="debugWorkGuide" hidden aria-hidden="true">
+      <span class="guide-badge" id="guideBadge">WORK AREA</span>
+    </div>
+    <div class="debug-anchor-pin" id="debugAnchorPin" hidden aria-hidden="true">
+      <span class="anchor-label" id="anchorLabel">锚点</span>
+    </div>
+
+    <!-- Quiet Ambient Desktop Context -->
+    <div class="ambient-workspace" aria-hidden="true">
+      <div class="ambient-window">
+        <div class="ambient-bar"><i></i><i></i><i></i><span>notes / operating-systems.md</span></div>
+        <div class="ambient-lines">
+          <div class="al h"># 虚拟内存与多级页表</div>
+          <div class="al">页表项 (PTE) 将虚拟页号映射至物理页框号，并通过 TLB 缓存加速地址转换。</div>
+          <div class="al dim">当发生缺页中断时，操作系统将所需页面从磁盘换入主存，并更新页表有效位。</div>
+          <div class="al"></div>
+          <div class="al h">## 局部性原理</div>
+          <div class="al dim">- 时间局部性：刚访问过的指令与数据很可能在短时间内再次被访问。</div>
+          <div class="al dim">- 空间局部性：相邻地址的数据在工作集内连续被引用。</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================
+         SINGLE UNIFIED FLOAT-WINDOW
+         Morphs continuously via 60/120fps Spring Physics between:
+         Mini Focus Capsule ↔ Full Original Rest Horizon ↔ Standard Main Home
+         ================================================================ -->
+    <main
+      class="float-window"
+      id="floatWindow"
+      data-surface="capsule"
+      data-phase="FOCUSING"
+      data-show-time="1"
+      data-show-progress="1"
+      aria-label="FloatTodo"
+    >
+      <!-- Continuous Shared Top Progress Filament (Vermilion -> Celadon/Indigo) -->
+      <div class="top-filament" aria-hidden="true">
+        <div class="top-filament-fill" id="topFilamentFill"></div>
+      </div>
+
+      <!-- Fluid Pigment Wash Layer (Animated during morphing) -->
+      <div class="morph-wash" id="morphWash" aria-hidden="true"></div>
+
+      <!-- Animated Shared Element Layer (Lifts clock or status dot seamlessly during morph) -->
+      <div class="shared-layer" id="sharedLayer" aria-hidden="true"></div>
+
+      <!-- Main App Content Viewport -->
+      <div class="page-viewport" id="pageViewport"></div>
+
+      <!-- Inline Interruption Capture Slip (Never pauses timer, explicit close) -->
+      <div class="cap-slip" id="capSlip" hidden data-no-drag>
+        <form class="slip-form" id="slipForm">
+          <input type="text" id="slipInput" placeholder="记下闪念或打断，回车存入…" maxlength="100" autocomplete="off" />
+          <button type="submit" class="slip-ok">存</button>
+          <button type="button" class="slip-close" id="slipCloseBtn" title="关闭 (Esc)" aria-label="关闭">
+            <svg viewBox="0 0 20 20"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg>
+          </button>
+        </form>
+      </div>
+
+      <!-- In-Window Quick Task Switcher Drawer (Home page) -->
+      <div class="drawer-backdrop" id="drawerBackdrop" hidden data-no-drag>
+        <div class="drawer-sheet" id="drawerSheet" role="dialog" aria-label="切换当前任务"></div>
+      </div>
+
+      <!-- In-Window Confirmation Sheet (Strictly contained inside FloatTodo window, never covers desktop!) -->
+      <div class="modal-overlay" id="modalOverlay" hidden data-no-drag>
+        <div class="modal-card" id="modalCard" role="dialog" aria-modal="true"></div>
+      </div>
+    </main>
+
+    <!-- ================================================================
+         INDEPENDENT COLLAPSIBLE & HIDEABLE MOTION LAB PANEL
+         Strictly outside formal product UI; tucked quietly by default (?lab=1 opens)
+         ================================================================ -->
+    <aside class="lab-dock" id="labDock" hidden aria-label="动效演示与调试面板">
+      <div class="lab-header">
+        <div class="lab-title">
+          <span class="lab-dot"></span>
+          <strong>动效调试台</strong>
+        </div>
+        <div class="lab-head-acts">
+          <button class="lab-collapse-btn" id="labCollapseBtn" title="收起/展开调试面板">收起</button>
+          <button class="lab-collapse-btn" id="labHideBtn" title="完全隐藏调试面板">隐藏</button>
+        </div>
+      </div>
+
+      <div class="lab-body" id="labBody">
+        <!-- Lab Mode Tabs: Spatial Bounds (Round 4) | Capsule Micro-Interaction | Rest Morph -->
+        <div class="lab-tabs lab-tabs-3" id="labModeTabs">
+          <button class="is-active" data-labtab="spatial">边界与隐藏</button>
+          <button data-labtab="hover">胶囊微交互</button>
+          <button data-labtab="morph">休息过渡</button>
+        </div>
+
+        <!-- TAB 0: SPATIAL BOUNDARY, 9-POINT UNFOLD & HIDDEN RECOVERY LAB -->
+        <div class="lab-pane" id="labPaneSpatial">
+          <div class="lab-row">
+            <span class="lab-label">9点定位</span>
+            <div class="lab-pos-grid-9" id="labPos9Grid">
+              <button data-pos9="tl">左上</button><button data-pos9="tc">正上</button><button data-pos9="tr">右上</button>
+              <button data-pos9="ml">正左</button><button data-pos9="mc">中央</button><button data-pos9="mr">正右</button>
+              <button data-pos9="bl">左下</button><button data-pos9="bc">正下</button><button data-pos9="br">右下</button>
+            </div>
+          </div>
+
+          <div class="lab-actions-3">
+            <button class="lab-btn" id="labHideCapsule">隐藏胶囊</button>
+            <button class="lab-btn primary" id="labSpatialShort">完成→短休</button>
+            <button class="lab-btn indigo" id="labSpatialLong">完成→长休</button>
+          </div>
+          <div class="lab-actions">
+            <button class="lab-btn" id="labSpatialEndBreak">模拟休息结束</button>
+            <button class="lab-btn" id="labClearHistoryPos">清除历史位置</button>
+          </div>
+
+          <div class="lab-row" style="margin-top:6px">
+            <span class="lab-label">任务栏</span>
+            <div class="lab-seg" id="labTaskbarSeg">
+              <button class="is-active" data-tb="bottom">下</button>
+              <button data-tb="top">上</button>
+              <button data-tb="left">左</button>
+              <button data-tb="right">右</button>
+              <button data-tb="hidden">自动隐藏</button>
+            </div>
+          </div>
+
+          <div class="lab-row">
+            <span class="lab-label">桌面环境</span>
+            <div class="lab-seg" id="labEnvSeg">
+              <button class="is-active" data-env="full">全屏</button>
+              <button data-env="compact">小屏1024</button>
+              <button data-env="dpi125">125%缩放</button>
+            </div>
+          </div>
+
+          <div class="lab-footer">
+            <button class="lab-chip" id="labOpenDial">主界面刻度尺</button>
+            <button class="lab-chip" id="labSimDisconnect">模拟外接屏断开</button>
+            <button class="lab-chip" id="labSimFirstRun">模拟首次启动</button>
+            <button class="lab-chip" id="labToggleGuides">显示边界辅助线</button>
+            <button class="lab-chip" id="labToggleAnchor">显示视觉锚点</button>
+            <button class="lab-chip" id="labSpatialTime">隐藏时间</button>
+          </div>
+        </div>
+
+        <!-- TAB 1: CAPSULE HOVER MICRO-INTERACTION LAB -->
+        <div class="lab-pane" id="labPaneHover" hidden>
+          <div class="lab-row">
+            <span class="lab-label">微交互方案</span>
+            <div class="lab-seg" id="labHoverSchemeSeg">
+              <button class="is-active" data-hscheme="dock" title="加号槽向左延展为连续墨匣，羽化退让文字，共享磁吸高亮">墨匣抽屉</button>
+              <button data-hscheme="veil" title="柔焦纸帘自右轻覆，文字在景深中柔和退隐，零裁切零抖动">云帘叠影</button>
+              <button data-hscheme="wing" title="边缘感知微展 +56px 翼幅，精密游标卡尺阻尼，保留最大标题宽度">游标展翼</button>
+            </div>
+          </div>
+
+          <div class="lab-row">
+            <span class="lab-label">动画倍速</span>
+            <div class="lab-seg" id="labHoverSpeedSeg">
+              <button class="is-active" data-slow="1">1×</button>
+              <button data-slow="0.5">0.5×</button>
+              <button data-slow="0.25">0.25×</button>
+            </div>
+          </div>
+
+          <div class="lab-actions-3">
+            <button class="lab-btn primary" id="labSimEnter">模拟移入</button>
+            <button class="lab-btn" id="labSimLeave">模拟移出</button>
+            <button class="lab-btn indigo" id="labAutoLoop">自动循环</button>
+          </div>
+          <div class="lab-actions" style="margin-top:5px">
+            <button class="lab-btn" id="labPauseAnim">暂停动画</button>
+            <button class="lab-btn" id="labResetHover">重置交互</button>
+          </div>
+
+          <div class="lab-row" style="margin-top:8px">
+            <span class="lab-label">任务长度</span>
+            <div class="lab-pos-grid" id="labTaskLenGrid">
+              <button data-tlen="short">极短</button>
+              <button class="is-active" data-tlen="normal">标准</button>
+              <button data-tlen="long">超长</button>
+              <button data-tlen="en">英文</button>
+            </div>
+          </div>
+
+          <div class="lab-row" style="margin-top:6px">
+            <span class="lab-label">边缘定位</span>
+            <div class="lab-pos-grid" id="labHoverPosGrid">
+              <button data-pos="tl">左上</button>
+              <button data-pos="tr">右上</button>
+              <button data-pos="c">中央</button>
+              <button data-pos="bl">左下</button>
+              <button data-pos="br">右下</button>
+            </div>
+          </div>
+
+          <div class="lab-footer">
+            <button class="lab-chip" id="labHoverToggleTime">隐藏时间</button>
+            <button class="lab-chip" id="labHoverToggleProg">隐藏进度条</button>
+            <button class="lab-chip" id="labHoverTogglePause">切换暂停态</button>
+            <button class="lab-chip" id="labHoverTriggerRest">展开中→完成</button>
+            <button class="lab-chip" id="labHoverTheme">夜墨</button>
+          </div>
+        </div>
+
+        <!-- TAB 2: CAPSULE ↔ FULL REST MORPH LAB (100% Preserved) -->
+        <div class="lab-pane" id="labPaneMorph" hidden>
+          <div class="lab-row">
+            <span class="lab-label">过渡方案</span>
+            <div class="lab-seg" id="labSchemeSeg">
+              <button class="is-active" data-scheme="unfurl" title="弹簧展卷 + 共享元素时钟滑移 + 细弧渐绘">气韵展卷</button>
+              <button data-scheme="iris" title="精密制表径向光圈 + 机械刻度落定">时仪归零</button>
+              <button data-scheme="mist" title="流体色韵漫染 + 轻盈浮升雾散">流墨漫染</button>
+            </div>
+          </div>
+
+          <div class="lab-row">
+            <span class="lab-label">动画倍速</span>
+            <div class="lab-seg" id="labSpeedSeg">
+              <button class="is-active" data-slow="1">1×</button>
+              <button data-slow="0.5">0.5×</button>
+              <button data-slow="0.25">0.25×</button>
+            </div>
+          </div>
+
+          <div class="lab-actions">
+            <button class="lab-btn primary" id="labSimShort">模拟完成 → 短休</button>
+            <button class="lab-btn indigo" id="labSimLong">模拟4轮 → 长休</button>
+            <button class="lab-btn" id="labReverse">反向收缩</button>
+            <button class="lab-btn" id="labReplay">重播动画</button>
+          </div>
+
+          <div class="lab-row" style="margin-top:8px">
+            <span class="lab-label">边缘测试</span>
+            <div class="lab-pos-grid" id="labPosGrid">
+              <button data-pos="tl">左上</button>
+              <button data-pos="tr">右上</button>
+              <button data-pos="c">中央</button>
+              <button data-pos="bl">左下</button>
+              <button data-pos="br">右下</button>
+            </div>
+          </div>
+
+          <div class="lab-footer">
+            <button class="lab-chip" id="labToggleTime">隐藏时间</button>
+            <button class="lab-chip" id="labToggleProgress">隐藏进度条</button>
+            <button class="lab-chip" id="labToggleSurface">展开主界面</button>
+            <button class="lab-chip" id="labSoundPreview">试听提示音</button>
+            <button class="lab-chip" id="labThemeBtn">夜墨</button>
+            <button class="lab-chip" id="labReset">重置</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Quiet Restore Pill when Lab Dock is tucked -->
+    <button class="lab-restore-pill" id="labRestoreBtn" title="显示动效调试台">
+      <span class="lab-dot"></span> 调试台
+    </button>
+
+    <!-- Bespoke Edge-Aware Capsule Context Menu (Right-click on Capsule) -->
+    <div class="cap-context-menu" id="capContextMenu" hidden role="menu" aria-label="悬浮窗快捷菜单"></div>
+
+    <!-- Bespoke Edge-Aware Floating Tooltip for Capsule Controls -->
+    <div class="cap-tooltip" id="capTooltip" role="tooltip" aria-hidden="true"></div>
+
+    <!-- Live Drag Coordinates -->
+    <div class="drag-coords" id="dragCoords" aria-hidden="true"></div>
+
+    <!-- Subtle Floating Toast -->
+    <div class="toast-pill" id="toastPill" role="status" aria-live="polite"></div>
+
+    <!-- Simulated Windows 11 Taskbar (Supports Bottom / Top / Left / Right / Auto-hide) -->
+    <footer class="win-taskbar" id="winTaskbar" aria-hidden="true">
+      <div class="tb-center">
+        <span class="tb-app"></span>
+        <span class="tb-app active"></span>
+        <span class="tb-app"></span>
+        <button class="tb-app ft-icon" id="tbFloatIcon" title="FloatTodo（点击隐藏或显现悬浮窗 · Alt+H）" style="pointer-events:auto"></button>
+      </div>
+      <div class="tb-tray">
+        <span class="tb-tray-status" id="tbTrayStatus">18:12 · 专注中</span>
+        <span class="tb-clock" id="tbClock">16:15</span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

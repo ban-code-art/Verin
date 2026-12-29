@@ -1,0 +1,147 @@
+/* ==========================================================================
+   Verin · 墨刻时仪 — Design Tokens (Synchronized 1:1 with DESIGN_SPEC.md)
+   ========================================================================== */
+
+:root {
+  --font-ui: "Plus Jakarta Sans", "Microsoft YaHei UI", "PingFang SC", system-ui, -apple-system, sans-serif;
+  --font-serif: "Noto Serif SC", "Songti SC", Georgia, serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, Consolas, monospace;
+
+  /* 晨纸 Daylight — Warm Archival Cotton */
+  --bg-surface: #F5F2EB;
+  --bg-elevated: #FCFBF7;
+  --bg-recessed: #EAE5DA;
+  --bg-hover: rgba(31, 29, 26, 0.048);
+  --bg-active: rgba(31, 29, 26, 0.085);
+  --border-hairline: rgba(38, 32, 24, 0.085);
+  --border-strong: rgba(38, 32, 24, 0.16);
+  --specular-top: rgba(255, 255, 255, 0.88);
+
+  --ink-primary: #1F1D1A;
+  --ink-secondary: #625D54;
+  --ink-muted: #989184;
+  --ink-faint: #BEB7AA;
+
+  /* 5-Color Semantic Palette */
+  --vermilion: #C34A30;
+  --vermilion-hover: #AD3F27;
+  --vermilion-wash: rgba(195, 74, 48, 0.10);
+  --vermilion-glow: rgba(195, 74, 48, 0.25);
+
+  --amber: #B5761A;
+  --focus-orange: #BF600E;
+  --pause-time: #B53826;
+  --amber-wash: rgba(181, 118, 26, 0.11);
+
+  /* 4-Stage Restrained Mineral/Ink Pause Escalation (Daylight) */
+  --pause-s1: #B5761A;
+  --pause-s1-wash: rgba(181, 118, 26, 0.12);
+  --pause-s1-bg: #F5F2EB;
+  --pause-s1-border: rgba(181, 118, 26, 0.24);
+
+  --pause-s2: #B85D19;
+  --pause-s2-wash: rgba(184, 93, 25, 0.13);
+  --pause-s2-bg: #F7F1E8;
+  --pause-s2-border: rgba(184, 93, 25, 0.30);
+
+  --pause-s3: #B53826;
+  --pause-s3-wash: rgba(181, 56, 38, 0.13);
+  --pause-s3-bg: #FAF1EC;
+  --pause-s3-border: rgba(181, 56, 38, 0.32);
+  --pause-s3-card-bg: #FAF3EE;
+  --pause-s3-sub: #7A5A52;
+
+  --pause-s4: #8F2622;
+  --pause-s4-wash: rgba(143, 38, 34, 0.15);
+  --pause-s4-bg: #F7ECEA;
+  --pause-s4-border: rgba(143, 38, 34, 0.40);
+  --pause-s4-card-bg: #F8ECEA;
+  --pause-s4-sub: #7A4B48;
+
+  --celadon: #2D7859;
+  --celadon-btn: #2D7859;
+  --celadon-hover: #246449;
+  --celadon-bg: #ECF2ED;
+  --celadon-wash: rgba(45, 120, 89, 0.11);
+  --celadon-wave: rgba(45, 120, 89, 0.14);
+
+  --indigo: #355E8B;
+  --indigo-btn: #355E8B;
+  --indigo-hover: #2A4D73;
+  --indigo-bg: #EAEFF5;
+  --indigo-wash: rgba(53, 94, 139, 0.11);
+  --indigo-wave: rgba(53, 94, 139, 0.15);
+
+  --shadow-subtle: 0 2px 8px -2px rgba(26, 22, 16, 0.06);
+
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-unfold: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 夜墨 Night Study */
+body[data-theme="night"] {
+  --bg-surface: #18191D;
+  --bg-elevated: #212328;
+  --bg-recessed: #111215;
+  --bg-hover: rgba(242, 238, 228, 0.06);
+  --bg-active: rgba(242, 238, 228, 0.10);
+  --border-hairline: rgba(242, 238, 228, 0.085);
+  --border-strong: rgba(242, 238, 228, 0.16);
+  --specular-top: rgba(255, 250, 240, 0.065);
+
+  --ink-primary: #F0ECE3;
+  --ink-secondary: #A19B90;
+  --ink-muted: #6E6A62;
+  --ink-faint: #45423D;
+
+  --vermilion: #E26B50;
+  --vermilion-hover: #ED7B61;
+  --vermilion-wash: rgba(226, 107, 80, 0.15);
+  --vermilion-glow: rgba(226, 107, 80, 0.34);
+
+  --amber: #E0A44B;
+  --focus-orange: #FFA653;
+  --pause-time: #FF7563;
+  --amber-wash: rgba(224, 164, 75, 0.15);
+
+  /* 4-Stage Restrained Mineral/Ink Pause Escalation (Night Study) */
+  --pause-s1: #E0A44B;
+  --pause-s1-wash: rgba(224, 164, 75, 0.15);
+  --pause-s1-bg: #18191D;
+  --pause-s1-border: rgba(224, 164, 75, 0.26);
+
+  --pause-s2: #E58D42;
+  --pause-s2-wash: rgba(229, 141, 66, 0.16);
+  --pause-s2-bg: #1E1A16;
+  --pause-s2-border: rgba(229, 141, 66, 0.30);
+
+  --pause-s3: #E55C48;
+  --pause-s3-wash: rgba(229, 92, 72, 0.16);
+  --pause-s3-bg: #201818;
+  --pause-s3-border: rgba(229, 92, 72, 0.32);
+  --pause-s3-card-bg: #1F1718;
+  --pause-s3-sub: #B89993;
+
+  --pause-s4: #D94848;
+  --pause-s4-wash: rgba(217, 72, 72, 0.18);
+  --pause-s4-bg: #221517;
+  --pause-s4-border: rgba(217, 72, 72, 0.38);
+  --pause-s4-card-bg: #201517;
+  --pause-s4-sub: #C49795;
+
+  --celadon: #62BE96;
+  --celadon-btn: #2D7C5B;
+  --celadon-hover: #36906A;
+  --celadon-bg: #151F1B;
+  --celadon-wash: rgba(98, 190, 150, 0.14);
+  --celadon-wave: rgba(98, 190, 150, 0.15);
+
+  --indigo: #73A5DC;
+  --indigo-btn: #3E6C9E;
+  --indigo-hover: #4B7BB0;
+  --indigo-bg: #141A22;
+  --indigo-wash: rgba(115, 165, 220, 0.14);
+  --indigo-wave: rgba(115, 165, 220, 0.16);
+
+  --shadow-subtle: 0 2px 10px -2px rgba(0, 0, 0, 0.32);
+}

@@ -1,0 +1,611 @@
+/* ==========================================================================
+   Verin · 墨刻时仪 — Arc-Style Interactive Product Tour Layer
+   Inherits exact Morning Cotton / Night Inkstone palette, typography & motion.
+   ========================================================================== */
+
+body.is-tour-active {
+  overflow: hidden;
+  --tour-dim: rgba(24, 22, 19, 0.34);
+}
+body.is-tour-active[data-theme="night"] { --tour-dim: rgba(6, 7, 10, 0.56); }
+/* Keep the real floating window cleanly above the dimmed backdrop, below the coachmark */
+body.is-tour-active .float-window {
+  z-index: 120;
+  transition:
+    background 260ms var(--ease-unfold),
+    opacity 210ms var(--ease-expo),
+    transform 210ms var(--ease-expo);
+}
+body.is-tour-active .float-window.is-morphing,
+body.is-tour-active .float-window.is-dragging {
+  transition: none !important;
+}
+body.is-tour-active .float-window.is-tour-demo-hidden {
+  opacity: 0;
+  transform: translate3d(0, -8px, 0) scale(0.95);
+  pointer-events: none;
+}
+
+.tour-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 130;
+}
+.tour-layer[hidden] {
+  display: none;
+}
+
+/* Subtle Arc Spotlight Cutout Mask (non-blocking so highlighted real controls work natively) */
+.tour-mask-svg {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 110;
+}
+.tour-mask-path {
+  fill: var(--tour-dim);
+}
+
+/* Note: SVG mask sits visually over dimmed outer regions AND non-target parts of #floatWindow */
+.tour-layer .tour-mask-svg {
+  z-index: 1;
+}
+.tour-layer .tour-spotlight-ring {
+  z-index: 2;
+}
+.tour-layer .tour-popover {
+  z-index: 4;
+}
+
+/* Tactile Spotlight Ring around the live UI control */
+.tour-spotlight-ring {
+  position: fixed;
+  pointer-events: none;
+  border: 1.75px solid var(--vermilion);
+  box-shadow:
+    0 0 0 4px var(--vermilion-wash),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+  transition: border-color 140ms ease;
+}
+.tour-spotlight-ring.is-celadon {
+  border-color: var(--celadon);
+  box-shadow: 0 0 0 4px var(--celadon-wash);
+}
+
+/* Floating Anchored Coachmark Popover */
+.tour-popover {
+  position: fixed;
+  width: min(332px, calc(100vw - 32px));
+  padding: 15px 16px 14px;
+  border-radius: 18px;
+  background: var(--bg-elevated);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-strong);
+  box-shadow:
+    0 18px 42px -12px rgba(20, 18, 15, 0.24),
+    0 2px 10px -2px rgba(20, 18, 15, 0.08),
+    inset 0 1px 0 var(--specular-top);
+  pointer-events: auto;
+  max-height: calc(100vh - 32px);
+  transition: background 160ms ease;
+}
+.tour-layer.is-entering .tour-mask-svg,
+.tour-layer.is-entering .tour-spotlight-ring {
+  opacity: 0;
+}
+.tour-layer.is-entering .tour-popover {
+  opacity: 0;
+  transform: translateY(4px);
+}
+.tour-layer.is-revealing .tour-mask-svg {
+  transition: opacity 180ms ease-out;
+}
+.tour-layer.is-revealing .tour-spotlight-ring {
+  transition: opacity 180ms ease-out, border-color 140ms ease;
+}
+.tour-layer.is-revealing .tour-popover {
+  transition: background 160ms ease, opacity 180ms ease-out, transform 180ms var(--ease-expo);
+}
+.tour-popover.is-resizing {
+  overflow: clip;
+  overflow-clip-margin: 9px;
+}
+body[data-theme="night"] .tour-popover {
+  box-shadow:
+    0 20px 48px -12px rgba(0, 0, 0, 0.58),
+    0 0 0 1px rgba(255, 250, 240, 0.07),
+    inset 0 1px 0 var(--specular-top);
+}
+body.is-tour-active:has(.float-window.is-dragging) .tour-popover {
+  transition: none;
+}
+@keyframes tourPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Directional Pointer Arrow */
+.tour-arrow {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.tour-popover[data-arrow-edge="none"] .tour-arrow {
+  display: none;
+}
+.tour-popover[data-arrow-edge="left"] .tour-arrow {
+  left: -6px;
+  margin-top: -5.5px;
+  border-right: none;
+  border-top: none;
+}
+.tour-popover[data-arrow-edge="right"] .tour-arrow {
+  right: -6px;
+  margin-top: -5.5px;
+  border-left: none;
+  border-bottom: none;
+}
+.tour-popover[data-arrow-edge="top"] .tour-arrow {
+  top: -6px;
+  margin-left: -5.5px;
+  border-right: none;
+  border-bottom: none;
+}
+.tour-popover[data-arrow-edge="bottom"] .tour-arrow {
+  bottom: -6px;
+  margin-left: -5.5px;
+  border-left: none;
+  border-top: none;
+}
+
+/* Vernier-Inspired Progress Rail */
+.tour-progress-rail {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 11px;
+}
+.tour-pip {
+  height: 3px;
+  flex: 1;
+  border-radius: 99px;
+  background: var(--bg-recessed);
+  padding: 0;
+  transition: background 180ms ease, flex 220ms var(--ease-expo);
+}
+.tour-pip:hover {
+  background: var(--ink-faint);
+}
+.tour-pip.is-done {
+  background: var(--ink-muted);
+  opacity: 0.55;
+}
+.tour-pip.is-cur {
+  flex: 2.1;
+  background: var(--vermilion);
+}
+.tour-popover.is-celadon .tour-pip.is-cur {
+  background: var(--celadon);
+}
+
+/* Header & Typography */
+.tour-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.tour-kicker {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--vermilion);
+}
+.tour-popover.is-celadon .tour-kicker {
+  color: var(--celadon);
+}
+.tour-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tour-skip-btn {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  padding: 3px 7px;
+  border-radius: 7px;
+  transition: background 130ms, color 130ms;
+}
+.tour-skip-btn:hover {
+  background: var(--bg-hover);
+  color: var(--ink-primary);
+}
+.tour-close-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-muted);
+  transition: background 130ms, color 130ms;
+}
+.tour-close-btn:hover {
+  background: var(--bg-hover);
+  color: var(--ink-primary);
+}
+.tour-close-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.tour-title {
+  margin: 0 0 6px;
+  font-family: var(--font-serif);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.38;
+  color: var(--ink-primary);
+}
+.tour-body {
+  margin: 0;
+  font-size: 12.2px;
+  line-height: 1.62;
+  color: var(--ink-secondary);
+}
+
+/* Compact Editorial Micro-Cards inside Popover */
+.tour-card-box {
+  margin-top: 10px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+}
+
+/* Card 1: Rhythm Strip */
+.tr-flow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.tr-chip {
+  padding: 3px 7.5px;
+  border-radius: 99px;
+  font-weight: 500;
+}
+.tr-chip.is-focus {
+  background: var(--vermilion-wash);
+  color: var(--vermilion);
+}
+.tr-chip.is-rest {
+  background: var(--celadon-wash);
+  color: var(--celadon);
+}
+.tr-chip.is-long {
+  background: var(--indigo-wash);
+  color: var(--indigo);
+}
+.tr-arrow,
+.tr-times {
+  color: var(--ink-muted);
+  font-size: 10.5px;
+}
+.tr-note {
+  margin-top: 7px;
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--ink-muted);
+}
+
+/* Card 2: Task Contrast (Bad vs Good) */
+.tour-contrast {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tc-row {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 11.5px;
+  line-height: 1.42;
+}
+.tc-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1.5px 6px;
+  border-radius: 5px;
+  flex: none;
+}
+.tc-row.is-bad .tc-badge {
+  background: var(--bg-recessed);
+  color: var(--ink-muted);
+}
+.tc-row.is-bad .tc-text {
+  color: var(--ink-muted);
+  text-decoration: line-through;
+}
+.tc-row.is-good .tc-badge {
+  background: var(--celadon-wash);
+  color: var(--celadon);
+}
+.tc-row.is-good .tc-text {
+  color: var(--ink-primary);
+  font-weight: 500;
+}
+
+/* Card 3: Single-Focus Core Principle */
+.tour-rule-card {
+  border-color: rgba(195, 74, 48, 0.22);
+  background: linear-gradient(180deg, var(--vermilion-wash) 0%, var(--bg-surface) 100%);
+}
+.trc-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--vermilion);
+  margin-bottom: 8px;
+}
+.trc-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--vermilion);
+  flex: none;
+}
+.trc-grid,
+.tour-rest-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.trc-col,
+.trg-col {
+  padding: 7px 8px;
+  border-radius: 9px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+}
+.trc-col strong,
+.trg-col strong {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+.trc-col span,
+.trg-col span {
+  display: block;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+.trc-col.is-allow strong,
+.trg-col.is-good strong {
+  color: var(--celadon);
+}
+.trc-col.is-block strong,
+.trg-col.is-caution strong {
+  color: var(--amber);
+}
+
+/* Card 5: 3-Question Quiet Reflection */
+.tour-review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.trl-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-primary);
+}
+.trl-item span {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--celadon);
+  background: var(--celadon-wash);
+  padding: 1px 5.5px;
+  border-radius: 5px;
+}
+
+/* Interactive Hands-on Mission Pills */
+.tour-missions {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tour-mission {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7.5px 10px;
+  border-radius: 10px;
+  background: var(--bg-recessed);
+  border: 1px solid var(--border-hairline);
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ink-primary);
+  transition: background 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+.tour-mission .tm-icon {
+  width: 15px;
+  height: 15px;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 1.5px solid var(--vermilion);
+  background: var(--vermilion-wash);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #FCFBF7;
+  flex: none;
+}
+.tour-popover.is-celadon .tour-mission .tm-icon {
+  border-color: var(--celadon);
+  background: var(--celadon-wash);
+}
+.tour-mission.is-done {
+  background: var(--celadon-wash);
+  border-color: rgba(45, 120, 89, 0.24);
+  color: var(--celadon);
+}
+.tour-mission.is-done .tm-icon {
+  border-color: var(--celadon);
+  background: var(--celadon);
+}
+
+/* Contextual Hide / Summon Helper inside Step 6 */
+.tour-inline-action {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.tour-hidden-banner {
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: var(--amber-wash);
+  color: var(--amber);
+  font-size: 11.5px;
+  font-weight: 500;
+  text-align: center;
+}
+.tour-hide-btn,
+.tour-summon-btn {
+  width: 100%;
+  height: 31px;
+  font-size: 12px;
+}
+
+/* Popover Footer Controls */
+.tour-foot {
+  margin-top: 13px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tour-sandbox-tag {
+  font-size: 10px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.tour-foot-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.tour-prev-btn {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  flex: none;
+}
+.tour-next-btn {
+  height: 30px;
+  padding: 0 14px;
+  font-size: 12px;
+  white-space: nowrap;
+  flex: none;
+}
+
+/* Avoid auxiliary capsule toast colliding with top-flipped tour popover */
+body.is-tour-active .float-window[data-surface="capsule"] .toast-pill.is-auxiliary {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+/* Settings Page Lightweight Guide Entry */
+.guide-entry-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: var(--bg-recessed);
+  border: 1px solid var(--border-hairline);
+  margin-bottom: 16px;
+}
+.guide-entry-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.guide-entry-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--vermilion-wash);
+  color: var(--vermilion);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.guide-entry-icon svg {
+  width: 15px;
+  height: 15px;
+}
+.guide-entry-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  line-height: 1.25;
+}
+.guide-entry-desc {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+.guide-entry-btn {
+  height: 28px;
+  padding: 0 12px;
+  font-size: 11.5px;
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-mask-svg,
+  .tour-spotlight-ring,
+  .tour-popover {
+    animation: none !important;
+    transition: none !important;
+  }
+}

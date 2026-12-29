@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="vm_bg" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#26282F"/>
+      <stop offset="48%" stop-color="#1B1C21"/>
+      <stop offset="100%" stop-color="#131418"/>
+    </linearGradient>
+    <linearGradient id="vm_rim" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#FFF9EE" stop-opacity="0.22"/>
+      <stop offset="35%" stop-color="#FFF9EE" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.24"/>
+    </linearGradient>
+    <linearGradient id="vm_main" x1="0.3" y1="0" x2="0.7" y2="1">
+      <stop offset="0%" stop-color="#FCFBF7"/>
+      <stop offset="100%" stop-color="#E9E3D7"/>
+    </linearGradient>
+    <linearGradient id="vm_verm" x1="0.35" y1="0" x2="0.65" y2="1">
+      <stop offset="0%" stop-color="#F07A5E"/>
+      <stop offset="100%" stop-color="#C94D32"/>
+    </linearGradient>
+  </defs>
+  <path d="M 512 48 L 711.52 48 C 886.08 48, 976 137.92, 976 312.48 L 976 711.52 C 976 886.08, 886.08 976, 711.52 976 L 312.48 976 C 137.92 976, 48 886.08, 48 711.52 L 48 312.48 C 48 137.92, 137.92 48, 312.48 48 Z" fill="url(#vm_bg)"/>
+  <path d="M 512 55 L 708.51 55 C 880.43 55, 969 143.57, 969 315.49 L 969 708.51 C 969 880.43, 880.43 969, 708.51 969 L 315.49 969 C 143.57 969, 55 880.43, 55 708.51 L 55 315.49 C 55 143.57, 143.57 55, 315.49 55 Z" fill="none" stroke="url(#vm_rim)" stroke-width="5"/>
+  <path d="M 512 48 L 711.52 48 C 886.08 48, 976 137.92, 976 312.48 L 976 711.52 C 976 886.08, 886.08 976, 711.52 976 L 312.48 976 C 137.92 976, 48 886.08, 48 711.52 L 48 312.48 C 48 137.92, 137.92 48, 312.48 48 Z" fill="none" stroke="#F5F2EB" stroke-opacity="0.11" stroke-width="5"/>
+  <circle cx="512" cy="512" r="350" fill="none" stroke="#F5F2EB" stroke-opacity="0.055" stroke-width="5"/>
+  <path d="M 302.28 317.32 L 439.18 673.95 A 78 78 0 0 0 584.82 673.95 L 614.21 597.40" fill="none" stroke="url(#vm_main)" stroke-width="114" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="672.26" y1="446.16" x2="721.72" y2="317.32" stroke="url(#vm_verm)" stroke-width="114" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="vc_bg" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#26282F"/>
+      <stop offset="48%" stop-color="#1B1C21"/>
+      <stop offset="100%" stop-color="#131418"/>
+    </linearGradient>
+    <linearGradient id="vc_rim" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#FFF9EE" stop-opacity="0.22"/>
+      <stop offset="35%" stop-color="#FFF9EE" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.24"/>
+    </linearGradient>
+    <linearGradient id="vc_main" x1="0.3" y1="0" x2="0.7" y2="1">
+      <stop offset="0%" stop-color="#FCFBF7"/>
+      <stop offset="100%" stop-color="#E9E3D7"/>
+    </linearGradient>
+    <linearGradient id="vc_verm" x1="0.35" y1="0" x2="0.65" y2="1">
+      <stop offset="0%" stop-color="#F07A5E"/>
+      <stop offset="100%" stop-color="#C94D32"/>
+    </linearGradient>
+  </defs>
+  <path d="M 512 20 L 723.56 20 C 908.65 20, 1004 115.35, 1004 300.44 L 1004 723.56 C 1004 908.65, 908.65 1004, 723.56 1004 L 300.44 1004 C 115.35 1004, 20 908.65, 20 723.56 L 20 300.44 C 20 115.35, 115.35 20, 300.44 20 Z" fill="url(#vc_bg)"/>
+  <path d="M 512 30 L 719.26 30 C 900.59 30, 994 123.41, 994 304.74 L 994 719.26 C 994 900.59, 900.59 994, 719.26 994 L 304.74 994 C 123.41 994, 30 900.59, 30 719.26 L 30 304.74 C 30 123.41, 123.41 30, 304.74 30 Z" fill="none" stroke="url(#vc_rim)" stroke-width="10"/>
+  <path d="M 512 20 L 723.56 20 C 908.65 20, 1004 115.35, 1004 300.44 L 1004 723.56 C 1004 908.65, 908.65 1004, 723.56 1004 L 300.44 1004 C 115.35 1004, 20 908.65, 20 723.56 L 20 300.44 C 20 115.35, 115.35 20, 300.44 20 Z" fill="none" stroke="#F5F2EB" stroke-opacity="0.16" stroke-width="14"/>
+  
+  <path d="M 289.23 304.49 L 435.45 685.39 A 82 82 0 0 0 588.55 685.39 L 617.22 610.70" fill="none" stroke="url(#vc_main)" stroke-width="138" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="681.73" y1="442.66" x2="734.77" y2="304.49" stroke="url(#vc_verm)" stroke-width="138" stroke-linecap="round"/>
+</svg>

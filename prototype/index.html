@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FloatTodo · 墨刻时仪 Atelier Chronometer Prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Noto+Serif+SC:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-theme="day" data-wallpaper="linen">
+  <!-- Simulated Windows Studio Desktop Canvas -->
+  <div class="desktop-stage" id="desktopStage">
+    <!-- Subtle ambient desktop context (blurred code / reading desk hint) -->
+    <div class="desktop-ambient" aria-hidden="true">
+      <div class="ambient-doc">
+        <div class="ambient-doc-bar">
+          <span></span><span></span><span></span>
+          <span class="ambient-file">rag_retriever.py — Workspace</span>
+        </div>
+        <div class="ambient-code">
+          <div class="cl"><i class="ln">01</i><span class="kw">from</span> langchain.retrievers <span class="kw">import</span> EnsembleRetriever</div>
+          <div class="cl"><i class="ln">02</i><span class="kw">from</span> sentence_transformers <span class="kw">import</span> CrossEncoder</div>
+          <div class="cl"><i class="ln">03</i></div>
+          <div class="cl"><i class="ln">04</i><span class="kw">class</span> <span class="ty">HybridStudyRetriever</span>:</div>
+          <div class="cl"><i class="ln">05</i>    <span class="cm"># BM25 + dense vector fusion with reranking</span></div>
+          <div class="cl"><i class="ln">06</i>    <span class="kw">def</span> <span class="fn">retrieve</span>(self, query: str, top_k: int = 8):</div>
+          <div class="cl"><i class="ln">07</i>        candidates = self.hybrid.invoke(query)</div>
+          <div class="cl"><i class="ln">08</i>        scored = self.reranker.predict([(query, c.page_content) <span class="kw">for</span> c <span class="kw">in</span> candidates])</div>
+          <div class="cl"><i class="ln">09</i>        <span class="kw">return</span> [c <span class="kw">for</span> _, c <span class="kw">in</span> sorted(zip(scored, candidates), reverse=<span class="kw">True</span>)[:top_k]]</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Unified FloatTodo Window + Docked Folio Assembly -->
+    <div class="app-assembly" id="appAssembly">
+      <!-- Docked Slide-Out Folio Sheet (Inventory / Records / Insights / Settings) -->
+      <aside class="folio-sheet" id="folioSheet" aria-label="展开工作面板" hidden>
+        <div class="folio-header">
+          <div class="folio-tabs" id="folioTabs" role="tablist"></div>
+          <button class="icon-btn" id="closeFolioBtn" title="收起面板 (Esc)" aria-label="收起面板">
+            <svg viewBox="0 0 20 20"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg>
+          </button>
+        </div>
+        <div class="folio-body" id="folioBody"></div>
+      </aside>
+
+      <!-- Main FloatTodo Floating Instrument Window -->
+      <main class="float-window" id="floatWindow" data-surface="standard" data-phase="IDLE" aria-label="FloatTodo 主窗口">
+        <!-- Hairline top vernier filament (visible in Capsule mode) -->
+        <div class="capsule-filament" aria-hidden="true">
+          <div class="capsule-filament-fill" id="capsuleFilamentFill"></div>
+        </div>
+
+        <!-- Dynamic window content rendered from Single Source of Truth -->
+        <div class="window-inner" id="windowInner"></div>
+
+        <!-- Inline Quick Interruption Capture Slip (slides out cleanly below window, never stops timer) -->
+        <div class="interruption-slip" id="interruptionSlip" hidden>
+          <form class="slip-form" id="slipForm">
+            <span class="slip-mark" id="slipMark" title="切换内部杂念 / 外部干扰">杂念</span>
+            <input type="text" id="slipInput" placeholder="记下打断，回车存入稍后处理…" maxlength="120" autocomplete="off" />
+            <button type="button" class="slip-kind-btn" id="slipKindBtn" title="切换类型">切外部</button>
+            <button type="submit" class="slip-submit" title="存入稍后处理 (Enter)">↵</button>
+          </form>
+        </div>
+      </main>
+    </div>
+
+    <!-- Subtle Floating Toast Feedback -->
+    <div class="toast-pill" id="toastPill" role="status" aria-live="polite"></div>
+
+    <!-- Unobtrusive Prototype Director Stage Bar (for interactive verification only, outside app UI) -->
+    <div class="director-bar" id="directorBar">
+      <div class="director-group">
+        <span class="director-label">原型演示台</span>
+        <button class="dir-btn" id="dirThemeBtn" title="切换晨纸 / 夜墨主题">晨纸 / 夜墨</button>
+        <button class="dir-btn" id="dirWallBtn" title="切换模拟桌面背景">背景: 书桌</button>
+      </div>
+      <div class="director-sep"></div>
+      <div class="director-group">
+        <span class="director-label">时间倍速</span>
+        <button class="dir-btn active" data-speed="1">1×</button>
+        <button class="dir-btn" data-speed="30">30×</button>
+        <button class="dir-btn" id="dirSkipNearEnd" title="将当前倒计时推进至剩余 5 秒">→ 剩5秒</button>
+      </div>
+      <div class="director-sep"></div>
+      <div class="director-group">
+        <button class="dir-btn" id="dirSimCrash" title="模拟 14:00开始→14:08崩溃→14:12重启">模拟崩溃恢复</button>
+        <button class="dir-btn" id="dirSimLong" title="直接预览 4 轮长休息态">预览长休</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightweight Inline Modal for Early Completion Choice / Manual Log / Task Detail -->
+  <div class="sheet-overlay" id="sheetOverlay" hidden>
+    <div class="sheet-card" id="sheetCard" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

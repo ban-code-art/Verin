@@ -1,0 +1,33 @@
+{
+  "name": "floattodo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Verin · 墨刻时仪 — 轻量安静的 Windows 桌面悬浮专注与任务伴侣",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests",
+    "test:watch": "vitest tests",
+    "test:e2e": "playwright test",
+    "test:native:taskbar": "node scripts/test-taskbar-overlay.mjs",
+    "brand:icons": "node scripts/generate-brand-icons.mjs",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.5.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@tauri-apps/cli": "^2.5.0",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.2",
+    "vitest": "^3.0.9"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

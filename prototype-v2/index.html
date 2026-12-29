@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FloatTodo · 墨刻时仪 v2（极简重构版）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&family=Noto+Serif+SC:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-theme="day">
+  <div class="desktop-stage" id="desktopStage">
+    <!-- Quiet ambient desk context -->
+    <div class="ambient-workspace" aria-hidden="true">
+      <div class="ambient-window">
+        <div class="ambient-bar"><i></i><i></i><i></i><span>notes / operating-systems.md</span></div>
+        <div class="ambient-lines">
+          <div class="al h"># 虚拟内存与多级页表</div>
+          <div class="al">页表项 (PTE) 将虚拟页号映射至物理页框号，并通过 TLB 缓存加速地址转换。</div>
+          <div class="al dim">当发生缺页中断时，操作系统将所需页面从磁盘换入主存，并更新页表有效位。</div>
+          <div class="al"></div>
+          <div class="al h">## 局部性原理</div>
+          <div class="al dim">- 时间局部性：刚访问过的指令与数据很可能在短时间内再次被访问。</div>
+          <div class="al dim">- 空间局部性：相邻地址的数据在工作集内连续被引用。</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Single Harmonious Floating Instrument Window -->
+    <main class="float-window" id="floatWindow" data-surface="standard" data-phase="IDLE" aria-label="FloatTodo">
+      <!-- Capsule hairline progress filament -->
+      <div class="capsule-filament" aria-hidden="true">
+        <div class="capsule-filament-fill" id="capsuleFilamentFill"></div>
+      </div>
+
+      <!-- Animated Page Container (Navigation Stack) -->
+      <div class="page-viewport" id="pageViewport"></div>
+
+      <!-- Inline Quick Interruption Slip (non-blocking, explicit close) -->
+      <div class="interruption-slip" id="interruptionSlip" hidden>
+        <form class="slip-form" id="slipForm">
+          <input type="text" id="slipInput" placeholder="记下闪念或打断，回车存入…" maxlength="100" autocomplete="off" />
+          <button type="submit" class="slip-ok" title="存入稍后处理 (Enter)">存</button>
+          <button type="button" class="slip-close" id="slipCloseBtn" title="关闭 (Esc)" aria-label="关闭速记">
+            <svg viewBox="0 0 20 20"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg>
+          </button>
+        </form>
+      </div>
+
+      <!-- In-Window Quick Switcher Drawer (explicit close button) -->
+      <div class="drawer-backdrop" id="drawerBackdrop" hidden>
+        <div class="drawer-sheet" id="drawerSheet" role="dialog" aria-label="切换当前任务"></div>
+      </div>
+    </main>
+
+    <!-- Dialog Overlay (Early Completion / Delete Confirm — always dismissible) -->
+    <div class="modal-overlay" id="modalOverlay" hidden>
+      <div class="modal-card" id="modalCard" role="dialog" aria-modal="true"></div>
+    </div>
+
+    <!-- Subtle Floating Toast -->
+    <div class="toast-pill" id="toastPill" role="status" aria-live="polite"></div>
+
+    <!-- Prototype Verification Bar (outside app UI, for interactive testing only) -->
+    <div class="stage-bar" id="stageBar">
+      <span class="stage-bar-tag">原型演示</span>
+      <button class="sb-btn" id="sbThemeBtn">晨纸 / 夜墨</button>
+      <span class="sb-sep"></span>
+      <button class="sb-btn active" data-speed="1">1×</button>
+      <button class="sb-btn" data-speed="30">30×</button>
+      <button class="sb-btn" id="sbNearEnd">→ 剩5秒</button>
+      <span class="sb-sep"></span>
+      <button class="sb-btn" id="sbShortBreak">预览短休</button>
+      <button class="sb-btn" id="sbLongBreak">预览长休</button>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
