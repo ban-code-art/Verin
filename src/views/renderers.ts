@@ -843,7 +843,7 @@ export function renderSessionDetailPage(
 }
 
 /* ---------- Secondary Page 6: Settings (Preserves scrollTop) ---------- */
-export function renderSettingsPage(state: BootstrapState): string {
+export function renderSettingsPage(state: BootstrapState, update: import('../ipc/updates').UpdateStatus = { phase: 'ready' }): string {
   const s = state.settings;
   const numericRows: Array<[keyof typeof s, string, string, string, number, number, number]> = [
     ['focusMin', '专注时长', `默认 25 分钟（支持 ${FOCUS_MIN_LIMIT}–${FOCUS_MAX_LIMIT} 分钟）`, '分', 5, FOCUS_MIN_LIMIT, FOCUS_MAX_LIMIT],
@@ -897,11 +897,7 @@ export function renderSettingsPage(state: BootstrapState): string {
         <div class="set-row">
           <div>
             <div class="set-name">悬浮胶囊尺寸</div>
-            <div class="set-desc">${
-              s.capsuleCustomSize
-                ? `当前自定义 ${getEffectiveCapsuleSize(s).width} × ${getEffectiveCapsuleSize(s).height}px（拖动胶囊边缘或四角可自由调整）`
-                : `默认 ${getEffectiveCapsuleSize(s).width} × ${getEffectiveCapsuleSize(s).height}px（拖动胶囊边缘或四角可自由调整）`
-            }</div>
+            <div class="set-desc" title="拖动胶囊边缘或四角可调整尺寸">${s.capsuleCustomSize ? '当前' : '默认'} ${getEffectiveCapsuleSize(s).width} × ${getEffectiveCapsuleSize(s).height}px · 拖动边缘调节</div>
           </div>
           <button class="btn subtle" style="height:26px;padding:0 10px;font-size:11.5px" data-act="reset-capsule-size" ${s.capsuleCustomSize ? '' : 'disabled'}>恢复默认</button>
         </div>
@@ -1000,13 +996,25 @@ export function renderSettingsPage(state: BootstrapState): string {
       <footer class="brand-signature" aria-label="关于 Verin">
         <div class="brand-sig-top">
           <div class="brand-sig-lockup">
-            <span class="brand-sig-badge">${SVG_BRAND_MARK}</span>
+            <button type="button" class="brand-sig-badge" data-act="open-repository" aria-label="打开 Verin GitHub 仓库" title="打开 GitHub 仓库">${SVG_BRAND_MARK}</button>
             <div class="brand-sig-titles">
               <div class="brand-sig-name">Verin <span class="brand-sig-zh">· 墨刻时仪</span></div>
               <div class="brand-sig-tag">静刻时光，安顿专注</div>
             </div>
           </div>
           <span class="brand-sig-ver">v${esc(state.version)}</span>
+        </div>
+        <div class="update-row" aria-live="polite">
+          ${update.phase === 'available' ? `
+            <span class="set-desc">新版 v${esc(update.version)}</span>
+            <button class="btn subtle" data-act="cancel-update">稍后</button>
+            <button class="btn subtle" data-act="install-update">安装并重启</button>
+          ` : `
+            <span class="set-desc">${update.phase === 'current' ? '已是最新版本' :
+              update.phase === 'failed' ? '更新失败，请重试' :
+              update.phase === 'installing' ? '下载并验证安装包…' : '软件更新'}</span>
+            <button class="btn subtle" data-act="check-update" ${update.phase === 'checking' || update.phase === 'installing' ? 'disabled' : ''}>${update.phase === 'checking' ? '检查中…' : update.phase === 'installing' ? '更新中…' : '检查更新'}</button>
+          `}
         </div>
         <div class="brand-sig-vernier" aria-hidden="true">
           <i></i><i></i><i class="m"></i><i></i><i></i>

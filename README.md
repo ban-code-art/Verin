@@ -62,3 +62,17 @@ Windows 桌面构建完成后，可运行 `pnpm test:native:taskbar` 验证任�
 ```powershell
 .\src-tauri\target\debug\floattodo.exe --data-dir "$env:TEMP\FloatTodoDev"
 ```
+
+### 4. 在线更新与发布（Windows x64）
+
+v1.0.0 用户需先手动安装一次新版。自 v1.0.1 起，在设置底部点击“检查更新”，确认版本后选择“安装并重启”。更新包来自本仓库的最新正式 Release。安装前校验签名和版本，计时期间会阻止安装。点击关于区域的 Verin 图标可打开仓库。
+
+发布时同步修改 package.json、src-tauri/Cargo.toml、src-tauri/tauri.conf.json 和 mockBackend.ts 的版本号。使用 PowerShell 7，在项目根目录执行以下命令。
+
+```powershell
+pnpm build
+.\scripts\run-cargo.ps1 build --release --locked
+.\scripts\package-update.ps1
+```
+
+将生成的安装包、同名 .sig 和 latest.json 一起上传到对应的 vX.Y.Z 正式 Release，并将其设为 Latest。请离线备份签名密钥，切勿提交私钥。脚本默认读取用户目录下的 .tauri/verin-updater/verin.key，也可通过 -Key 指定路径。

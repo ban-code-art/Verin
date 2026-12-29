@@ -335,7 +335,18 @@ body.is-browser-preview .float-window.is-slip-up { transform: translateY(-48px);
   gap: 10px;
   min-width: 0;
 }
+.update-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.update-row .set-desc { flex: 1; overflow-wrap: anywhere; }
+.update-row .btn.subtle { height: 26px; padding: 0 10px; font-size: 11.5px; }
+.update-row .btn, .set-row .btn { flex: none; white-space: nowrap; }
 .brand-sig-badge {
+  cursor: pointer;
+  padding: 0;
   width: 34px;
   height: 34px;
   border-radius: 10px;

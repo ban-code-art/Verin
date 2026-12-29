@@ -1,5 +1,6 @@
 pub mod commands;
 pub mod system;
+mod updates;
 pub mod window;
 
 use std::sync::{Arc, Mutex};
@@ -40,6 +41,7 @@ pub fn run() {
                 })
                 .build(),
         )
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -78,6 +80,9 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            updates::open_repository,
+            updates::check_update,
+            updates::install_update,
             commands::get_bootstrap_state,
             commands::start_focus,
             commands::pause_focus,

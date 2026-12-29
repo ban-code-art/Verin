@@ -7,6 +7,7 @@ import './styles/tour.css';
 
 import { Acoustic, type AcousticConfig } from './audio/acoustic';
 import { ipc, isTauriRuntime, type AppIpcClient } from './ipc/client';
+import { updates, type UpdateStatus } from './ipc/updates';
 import { InteractiveTourController } from './tour/controller';
 import {
   applyCapsuleMetrics,
@@ -702,6 +703,8 @@ function syncCapsuleVisibility(state: BootstrapState, isWarningCard: boolean): v
   );
 }
 
+let updateStatus: UpdateStatus = { phase: 'ready' };
+
 function render(force = false): void {
   if (!state || vernierDial.isDragging || (morph.active && !force)) return;
   tooltip.hide();
@@ -773,7 +776,7 @@ function render(force = false): void {
   } else if (route.view === 'session-detail') {
     html = renderSessionDetailPage(state, route.params.id ?? 0, uiFlags);
   } else if (route.view === 'settings') {
-    html = renderSettingsPage(state);
+    html = renderSettingsPage(state, updateStatus);
   }
 
   // A route owns its scroll area, never the native window bounds.
@@ -1924,6 +1927,44 @@ async function handleAction(act: string, id: number, btn: HTMLElement | null): P
         const next = await activeIpc().resetCapsuleSize();
         applySnapshot(next, false);
         showToast('悬浮胶囊已恢复默认尺寸');
+        break;
+      }
+      case 'open-repository':
+        await updates.open();
+        break;
+      case 'cancel-update':
+        if (updateStatus.phase === 'available') {
+          updateStatus = { phase: 'ready' };
+          render(true);
+        }
+        break;
+      case 'check-update':
+      case 'install-update': {
+        if (updateStatus.phase === 'checking' || updateStatus.phase === 'installing') break;
+        const install = act === 'install-update';
+        const version = updateStatus.phase === 'available' ? updateStatus.version : null;
+        if (install && (!version || tour.isActive() || state.runtime.state !== 'IDLE')) {
+          showToast('请先结束计时或引导再安装');
+          break;
+        }
+        updateStatus = { phase: install ? 'installing' : 'checking' };
+        render(true);
+        try {
+          if (install && version) {
+            await updates.install(version);
+            updateStatus = { phase: 'ready' };
+          } else {
+            const next = await updates.check();
+            updateStatus = next ? { phase: 'available', version: next }
+              : { phase: next === null ? 'current' : 'ready' };
+          }
+        } catch (error) {
+          updateStatus = { phase: 'failed' };
+          void ipc.logFrontendError('update', String(error));
+          if (String(error) === 'busy') showToast('计时中，请结束后重试');
+          if (String(error) === 'changed') showToast('版本已变化，请重新检查');
+        }
+        if (currentRoute().view === 'settings') render(true);
         break;
       }
       case 'open-data-dir':
